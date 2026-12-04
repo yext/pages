@@ -52,8 +52,6 @@ export interface DevArgs {
   prodUrl?: boolean;
   // (undocumented)
   scope?: string;
-  // (undocumented)
-  siteId?: number;
 }
 
 // @internal (undocumented)

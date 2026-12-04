@@ -21,7 +21,6 @@ import { getViteServerConfig } from "../../common/src/loader/vite.js";
 import { serverRenderModule } from "./middleware/serverRenderModule.js";
 import { getModuleInfoFromModuleName } from "./ssr/findMatchingModule.js";
 import open from "open";
-import { getInPlatformPageSets, PageSetConfig } from "./ssr/inPlatformPageSets.js";
 import { isUsingConfig } from "../../util/config.js";
 import runSubProcess from "../../util/runSubprocess.js";
 import { DevArgs } from "../dev.js";
@@ -34,7 +33,7 @@ const DEV_SERVER_HOST = "localhost";
  * @internal
  */
 export const createServer = async (devServerPort: number, devArgs: DevArgs) => {
-  const { openBrowser, scope, noGenFeatures, module, siteId } = devArgs;
+  const { openBrowser, scope, noGenFeatures, module } = devArgs;
   const useProdURLs = !!devArgs.prodUrl;
   const dynamicGenerateData = !devArgs.local;
 
@@ -116,15 +115,10 @@ export const createServer = async (devServerPort: number, devArgs: DevArgs) => {
   // Redirect urls with a final slash to their canonical url without the slash
   app.use(finalSlashRedirect);
 
-  let inPlatformPageSets: PageSetConfig[] = [];
   // If the user specifies dynamicGenerateData = false we assume they have localData already.
   if (dynamicGenerateData) {
     // Call generateTestData to ensure we have data to populate the index page.
     await generateTestData(projectStructure.config.scope);
-    if (siteId) {
-      // If siteId is provided, fetch in-platform page sets
-      inPlatformPageSets = await getInPlatformPageSets(siteId);
-    }
   }
 
   // Load functions from their source files
@@ -200,8 +194,6 @@ export const createServer = async (devServerPort: number, devArgs: DevArgs) => {
       vite,
       dynamicGenerateData,
       projectStructure,
-      siteId,
-      inPlatformPageSets,
     })
   );
 
@@ -214,15 +206,11 @@ export const createServer = async (devServerPort: number, devArgs: DevArgs) => {
           vite,
           dynamicGenerateData,
           projectStructure,
-          siteId,
-          inPlatformPageSets,
         })
       : serverRenderRoute({
           vite,
           dynamicGenerateData,
           projectStructure,
-          siteId,
-          inPlatformPageSets,
         })
   );
 
@@ -234,8 +222,6 @@ export const createServer = async (devServerPort: number, devArgs: DevArgs) => {
       dynamicGenerateData,
       useProdURLs,
       projectStructure,
-      inPlatformPageSets,
-      siteId,
     })
   );
 

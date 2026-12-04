@@ -16,8 +16,7 @@ const templateNameToTemplateFilepath = new Map<string, string>();
 export const findTemplateModuleInternalByName = async (
   devserver: ViteDevServer,
   templateName: string,
-  templateFilepaths: string[],
-  allowCodeTemplates: boolean
+  templateFilepaths: string[]
 ): Promise<TemplateModuleInternal<any, any> | null> => {
   const templateFilepath = templateNameToTemplateFilepath.get(templateName);
   if (templateFilepath) {
@@ -30,7 +29,7 @@ export const findTemplateModuleInternalByName = async (
   for (const templateFilepath of templateFilepaths) {
     const templateModuleInternal = await loadTemplateModuleInternal(devserver, templateFilepath);
 
-    if (templateModuleInternal.config.templateType !== "entity" && !allowCodeTemplates) {
+    if (templateModuleInternal.config.templateType !== "entity") {
       continue;
     }
 

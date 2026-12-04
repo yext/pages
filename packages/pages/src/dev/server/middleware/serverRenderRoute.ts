@@ -13,28 +13,15 @@ import { generateTestDataForPage } from "../ssr/generateTestData.js";
 import { entityPageCriterion, getLocalData } from "../ssr/getLocalData.js";
 import send404 from "./send404.js";
 import { findStaticTemplateModuleAndDocBySlug } from "../ssr/findMatchingStaticTemplate.js";
-import {
-  getInPlatformPageSetDocuments,
-  getPageSetTemplateName,
-  PageSetConfig,
-} from "../ssr/inPlatformPageSets.js";
 
 type Props = {
   vite: ViteDevServer;
   dynamicGenerateData: boolean;
   projectStructure: ProjectStructure;
-  siteId?: number;
-  inPlatformPageSets: PageSetConfig[];
 };
 
 export const serverRenderRoute =
-  ({
-    vite,
-    dynamicGenerateData,
-    projectStructure,
-    siteId,
-    inPlatformPageSets,
-  }: Props): RequestHandler =>
+  ({ vite, dynamicGenerateData, projectStructure }: Props): RequestHandler =>
   async (req, res, next): Promise<void> => {
     try {
       const url = new URL("http://" + req.headers.host + req.originalUrl);
@@ -42,90 +29,49 @@ export const serverRenderRoute =
       const templateFilepaths = getTemplateFilepathsFromProjectStructure(projectStructure);
 
       const { staticURL } = parseAsStaticUrl(url);
-      const { entityId, feature } = parseAsEntityUrl(url);
+      const staticTemplateAndProps = await findStaticTemplateModuleAndDocBySlug(
+        vite,
+        templateFilepaths,
+        false,
+        staticURL,
+        locale
+      );
 
-      // First, match the feature name to an in-platform page set id
-      let pageSet: PageSetConfig | undefined = undefined;
-      for (const ps of inPlatformPageSets) {
-        if (ps.id === feature) {
-          pageSet = ps;
-          break;
-        }
-      }
-
-      // If no in-platform page set found, try to render a static page
-      if (!pageSet) {
-        const staticTemplateAndProps = await findStaticTemplateModuleAndDocBySlug(
+      if (staticTemplateAndProps) {
+        await sendAppHTML(
+          res,
+          staticTemplateAndProps.staticTemplateModuleInternal,
+          staticTemplateAndProps.props,
           vite,
-          templateFilepaths,
-          false,
-          staticURL,
-          locale
+          req.originalUrl,
+          projectStructure
         );
-
-        if (staticTemplateAndProps) {
-          await sendAppHTML(
-            res,
-            staticTemplateAndProps.staticTemplateModuleInternal,
-            staticTemplateAndProps.props,
-            vite,
-            req.originalUrl,
-            projectStructure
-          );
-          return;
-        }
+        return;
       }
 
+      const { entityId, feature } = parseAsEntityUrl(url);
       if (!entityId || !feature) {
         send404(res, `Cannot find template with URL "${url}"`);
         return;
       }
 
-      // Look up the template by the in-platform configured template if present, otherwise
-      // fall back to the legacy code_template value.
-      const isInPlatformPageSet = Boolean(siteId && pageSet);
-      let templateName = feature;
-      if (isInPlatformPageSet && pageSet) {
-        const pageSetTemplateName = getPageSetTemplateName(pageSet);
-        if (!pageSetTemplateName) {
-          send404(res, `Cannot find template for in-platform page set: ${pageSet.id}`);
-          return;
-        }
-        templateName = pageSetTemplateName;
-      }
-
       const templateModuleInternal = await findTemplateModuleInternalByName(
         vite,
-        templateName,
-        templateFilepaths,
-        isInPlatformPageSet
+        feature,
+        templateFilepaths
       );
-
       if (!templateModuleInternal) {
-        send404(
-          res,
-          isInPlatformPageSet
-            ? `Cannot find template: ${templateName}`
-            : `Cannot find template corresponding to feature: ${feature}`
-        );
+        send404(res, `Cannot find template corresponding to feature: ${feature}`);
         return;
       }
 
-      const document =
-        siteId && pageSet
-          ? (
-              await getInPlatformPageSetDocuments(siteId, pageSet.id, {
-                entityIds: [entityId],
-                locale,
-              })
-            )?.[0]
-          : await getDocument(
-              dynamicGenerateData,
-              templateModuleInternal,
-              entityId,
-              locale,
-              projectStructure
-            );
+      const document = await getDocument(
+        dynamicGenerateData,
+        templateModuleInternal,
+        entityId,
+        locale,
+        projectStructure
+      );
       if (!document) {
         send404(
           res,
