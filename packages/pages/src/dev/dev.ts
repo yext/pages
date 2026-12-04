@@ -21,7 +21,6 @@ export interface DevArgs {
   noGenTestData?: boolean;
   port?: number;
   module?: string;
-  siteId?: number;
 }
 
 const handler = async (devArgs: DevArgs) => {
@@ -74,6 +73,5 @@ export const devCommand = (program: Command) => {
     .option("--noGenFeatures", "Disable feature.json generation step")
     .option("--port <number>", "The port to use for the dev server")
     .option("--module <string>", "Name of the module to load.")
-    .option("--siteId <number>", "The id of the site to use with in-platform page sets.")
     .action(handler);
 };

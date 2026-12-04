@@ -11,24 +11,15 @@ import { generateTestDataForSlug } from "../ssr/generateTestData.js";
 import { getLocalEntityPageDataForSlug } from "../ssr/getLocalData.js";
 import { findStaticTemplateModuleAndDocBySlug } from "../ssr/findMatchingStaticTemplate.js";
 import send404 from "./send404.js";
-import { getInPlatformPageSetDocuments, PageSetConfig } from "../ssr/inPlatformPageSets.js";
 
 type Props = {
   vite: ViteDevServer;
   dynamicGenerateData: boolean;
   projectStructure: ProjectStructure;
-  siteId?: number;
-  inPlatformPageSets: PageSetConfig[];
 };
 
 export const serverRenderSlugRoute =
-  ({
-    vite,
-    dynamicGenerateData,
-    projectStructure,
-    siteId,
-    inPlatformPageSets,
-  }: Props): RequestHandler =>
+  ({ vite, dynamicGenerateData, projectStructure }: Props): RequestHandler =>
   async (req, res, next): Promise<void> => {
     try {
       const url = new URL("http://" + req.headers.host + req.originalUrl);
@@ -56,27 +47,7 @@ export const serverRenderSlugRoute =
         return;
       }
 
-      // If in-platform page sets exist, try to match the slug to a page set
-      let document;
-      let isInPlatformDocument = false;
-      if (siteId && inPlatformPageSets.length) {
-        for (const ps of inPlatformPageSets) {
-          document = (
-            await getInPlatformPageSetDocuments(siteId, ps.id, {
-              slug,
-            })
-          )?.[0];
-          if (document) {
-            isInPlatformDocument = true;
-            break;
-          }
-        }
-      }
-      // If the document is not found (or there are no in-platform page sets),
-      // get the document via local data or generate-test-data
-      if (!document) {
-        document = await getDocument(dynamicGenerateData, vite, slug, projectStructure);
-      }
+      const document = await getDocument(dynamicGenerateData, vite, slug, projectStructure);
 
       if (!document) {
         send404(res, `Cannot find document corresponding to slug: ${slug}`);
@@ -91,8 +62,7 @@ export const serverRenderSlugRoute =
       const templateModuleInternal = await findTemplateModuleInternalByName(
         vite,
         templateName,
-        templateFilepaths,
-        isInPlatformDocument
+        templateFilepaths
       );
       if (!templateModuleInternal) {
         send404(res, `Cannot find template corresponding to feature: ${templateName}`);
