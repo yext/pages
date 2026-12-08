@@ -62,8 +62,6 @@ const serverRenderTemplate: ServerRenderTemplate = {
 };
 
 describe("generateResponses", () => {
-  const projectStructure = new ProjectStructure();
-
   it("calls transformProps when transformProps is defined", async () => {
     const fn = vi.fn((props) => props);
     await generateTemplateResponses(
@@ -73,8 +71,7 @@ describe("generateResponses", () => {
         client: path.join(process.cwd(), "src/common/src/template/internal/_client.tsx"),
         server: serverRenderTemplate,
       },
-      manifest,
-      projectStructure
+      manifest
     );
     expect(fn).toHaveBeenCalled();
   });
@@ -88,9 +85,39 @@ describe("generateResponses", () => {
         client: path.join(process.cwd(), "src/common/src/template/internal/_client.tsx"),
         server: serverRenderTemplate,
       },
-      manifest,
-      projectStructure
+      manifest
     );
     expect(fn).toHaveBeenCalled();
+  });
+
+  it.each([
+    { description: "scoped template", folder: "fr" },
+    { description: "root template fallback", folder: "" },
+  ])("injects the stylesheet for the $description from the manifest", async ({ folder }) => {
+    const templatePath = path.join("site", "pages", folder, "template.tsx");
+    const stylesheet = "bundles/static/template.css";
+    const result = await generateTemplateResponses(
+      baseTemplateModule,
+      baseProps,
+      { client: "", server: serverRenderTemplate },
+      {
+        ...manifest,
+        projectStructure: new ProjectStructure({
+          rootFolders: { source: "site" },
+          subfolders: { templates: "pages" },
+          scope: "fr",
+        }).config,
+        bundlerManifest: {
+          [templatePath]: {
+            file: "bundles/server/template.js",
+            src: templatePath,
+            isEntry: true,
+            css: [stylesheet],
+          },
+        },
+      }
+    );
+
+    expect(result.content).toContain(`<link rel="stylesheet" href="/${stylesheet}"/>`);
   });
 });

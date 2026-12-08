@@ -3,7 +3,6 @@ import {
   RedirectModuleInternal,
 } from "../../../../common/src/redirect/internal/types.js";
 import { Manifest, TemplateProps } from "../../../../common/src/template/types.js";
-import { ProjectStructure } from "../../../../common/src/project/structure.js";
 import { RedirectModule, RedirectSource } from "../../../../common/src/redirect/types.js";
 
 const pathToRedirectModule = new Map<string, RedirectModule<any>>();
@@ -18,14 +17,13 @@ export type GeneratedRedirect = {
  */
 export const readRedirectModules = async (
   feature: string,
-  manifest: Manifest,
-  projectStructure: ProjectStructure
+  manifest: Manifest
 ): Promise<RedirectModuleInternal<any> | undefined> => {
   if (!manifest.redirectPaths[feature]) {
     return;
   }
   const path = manifest.redirectPaths[feature].replace(
-    projectStructure.config.subfolders.assets,
+    manifest.projectStructure.subfolders.assets,
     ".."
   );
   let importedModule = pathToRedirectModule.get(path) as RedirectModule<any>;
