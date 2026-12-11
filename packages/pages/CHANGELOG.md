@@ -1,3 +1,9 @@
+#### 1.3.5 (2026-12-11)
+
+##### Bug Fixes
+
+*  use the manifest’s project config in the pages renderer ([#636](https://github.com/yext/pages/pull/636)) ([1a5b7984](https://github.com/yext/pages/commit/1a5b79845720db6d0fea1f7dcacea2651cd7ae1e))
+
 #### 1.3.4 (2026-10-13)
 
 ##### New Features
