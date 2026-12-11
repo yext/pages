@@ -12,7 +12,6 @@ import {
   TemplateModuleInternal,
 } from "../../../../common/src/template/internal/types.js";
 import { RedirectSource } from "../../../../common/src/redirect/types.js";
-import { ProjectStructure } from "../../../../common/src/project/structure.js";
 import { validateGetPathValue } from "../../../../common/src/template/internal/validateGetPathValue.js";
 
 const pathToModule = new Map<string, TemplateModule<any, any>>();
@@ -22,15 +21,14 @@ const pathToModule = new Map<string, TemplateModule<any, any>>();
  */
 export const readTemplateModules = async (
   feature: string,
-  manifest: Manifest,
-  projectStructure: ProjectStructure
+  manifest: Manifest
 ): Promise<TemplateModuleInternal<any, any> | undefined> => {
   if (!manifest.serverPaths[feature]) {
     return;
   }
 
   const path = manifest.serverPaths[feature].replace(
-    projectStructure.config.subfolders.assets,
+    manifest.projectStructure.subfolders.assets,
     ".."
   );
   let importedModule = pathToModule.get(path) as TemplateModule<any, any>;
@@ -60,11 +58,10 @@ export interface PluginRenderTemplates {
  * @returns
  */
 export const getPluginRenderTemplates = async (
-  manifest: Manifest,
-  projectStructure: ProjectStructure
+  manifest: Manifest
 ): Promise<PluginRenderTemplates> => {
   const serverRenderPath = manifest.renderPaths._server.replace(
-    projectStructure.config.subfolders.assets,
+    manifest.projectStructure.subfolders.assets,
     ".."
   );
 
@@ -108,14 +105,12 @@ export type GeneratedPage = {
  * @param templateProps
  * @param pluginRenderTemplates
  * @param manifest
- * @param projectStructure
  */
 export const generateTemplateResponses = async (
   templateModuleInternal: TemplateModuleInternal<any, any>,
   templateProps: TemplateProps,
   pluginRenderTemplates: PluginRenderTemplates,
-  manifest: Manifest,
-  projectStructure: ProjectStructure
+  manifest: Manifest
 ): Promise<GeneratedPage> => {
   if (templateModuleInternal.transformProps) {
     templateProps = await templateModuleInternal.transformProps(templateProps);
@@ -138,8 +133,7 @@ export const generateTemplateResponses = async (
     templateModuleInternal,
     templateRenderProps,
     pluginRenderTemplates,
-    manifest,
-    projectStructure
+    manifest
   );
 
   return {
@@ -161,8 +155,7 @@ const renderHtml = async (
   templateModuleInternal: TemplateModuleInternal<any, any>,
   props: TemplateRenderProps,
   pluginRenderTemplates: PluginRenderTemplates,
-  manifest: Manifest,
-  projectStructure: ProjectStructure
+  manifest: Manifest
 ) => {
   const { default: component, render, getHeadConfig } = templateModuleInternal;
   if (!component && !render) {
@@ -186,7 +179,6 @@ const renderHtml = async (
     templateModuleInternal,
     templateModuleInternal.config.hydrate,
     pluginRenderTemplates,
-    manifest,
-    projectStructure
+    manifest
   );
 };

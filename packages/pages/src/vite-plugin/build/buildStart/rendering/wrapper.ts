@@ -10,15 +10,13 @@ import {
 } from "../../../../common/src/template/hydration.js";
 import path from "node:path";
 import { PluginRenderTemplates } from "./templateUtils.js";
-import { ProjectStructure } from "../../../../common/src/project/structure.js";
 
 export const reactWrapper = async <T extends TemplateRenderProps>(
   props: T,
   templateModuleInternal: TemplateModuleInternal<any, any>,
   hydrate: boolean,
   pluginRenderTemplates: PluginRenderTemplates,
-  manifest: Manifest,
-  projectStructure: ProjectStructure
+  manifest: Manifest
 ): Promise<string | undefined> => {
   if (!manifest) {
     throw new Error("Manifest is undefined");
@@ -28,7 +26,6 @@ export const reactWrapper = async <T extends TemplateRenderProps>(
     : undefined;
 
   const templateFilepath = findOriginalTemplatePathInManifest(
-    projectStructure,
     manifest,
     `${templateModuleInternal.templateName}.tsx`
   );
@@ -86,22 +83,14 @@ export const reactWrapper = async <T extends TemplateRenderProps>(
  * @param manifest
  */
 export const findOriginalTemplatePathInManifest = (
-  projectStructure: ProjectStructure,
   manifest: Manifest,
   templateName: string // with extension
 ) => {
-  // src/templates
-  const templatesRoot = path.join(
-    projectStructure.config.rootFolders.source,
-    projectStructure.config.subfolders.templates
-  );
+  const { rootFolders, subfolders, scope } = manifest.projectStructure;
+  const templatesRoot = path.join(rootFolders.source, subfolders.templates);
 
-  if (projectStructure.config.scope) {
-    const scopedFilepath = path.join(
-      templatesRoot,
-      projectStructure.config.scope,
-      templateName
-    );
+  if (scope) {
+    const scopedFilepath = path.join(templatesRoot, scope, templateName);
 
     if (
       Object.keys(manifest.bundlerManifest).some((key) =>
