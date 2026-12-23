@@ -139,9 +139,6 @@ importers:
       postcss:
         specifier: ^8.5.18
         version: 8.5.25
-      postcss-nested:
-        specifier: ^6.0.1
-        version: 6.0.1(postcss@8.5.25)
       pretty-ms:
         specifier: ^9.0.0
         version: 9.0.0
