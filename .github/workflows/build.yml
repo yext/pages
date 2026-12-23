@@ -15,6 +15,7 @@ jobs:
       run:
         working-directory: "./packages/${{ inputs.package }}"
     strategy:
+      fail-fast: false
       matrix:
         node-version: [20.x, 22.x, 24.x]
         react-major: ${{ fromJson(inputs.package == 'pages' && '["18","19"]' || '["18"]') }}
@@ -49,7 +50,7 @@ jobs:
             REACT_DOM_TYPES_VERSION="^19.2.3"
           fi
 
-          pnpm --filter @yext/pages up \
+          pnpm --filter @yext/pages add -D \
             "react@${REACT_VERSION}" \
             "react-dom@${REACT_DOM_VERSION}" \
             "@types/react@${REACT_TYPES_VERSION}" \
@@ -63,6 +64,22 @@ jobs:
 
       - name: Run tests
         run: pnpm run test
+
+      - name: Install Deno for generation tests
+        if: inputs.package == 'pages'
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v1.46.3
+
+      - name: Test production page generation and hydration
+        if: inputs.package == 'pages'
+        working-directory: ./
+        env:
+          EXPECTED_NODE_MAJOR: ${{ matrix.node-version }}
+          EXPECTED_REACT_MAJOR: ${{ matrix.react-major }}
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm test:compat
 
       - name: Create build-output artifact
         uses: actions/upload-artifact@v4.3.3

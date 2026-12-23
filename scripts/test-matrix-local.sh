@@ -130,7 +130,7 @@ for node_version in "${NODE_VERSIONS[@]}"; do
 
     failure_reason=""
 
-    if ! pnpm --filter @yext/pages up \
+    if ! pnpm --filter @yext/pages add -D \
       "react@${REACT_VERSION}" \
       "react-dom@${REACT_DOM_VERSION}" \
       "@types/react@${REACT_TYPES_VERSION}" \
@@ -140,6 +140,8 @@ for node_version in "${NODE_VERSIONS[@]}"; do
       failure_reason="build:js failed"
     elif ! pnpm --filter @yext/pages run build:types; then
       failure_reason="build:types failed"
+    elif ! EXPECTED_NODE_MAJOR="$node_version" EXPECTED_REACT_MAJOR="$react_major" pnpm test:compat; then
+      failure_reason="production compatibility tests failed"
     elif ! pnpm --filter "./playground/*" run build-test-site; then
       failure_reason="playground build-test-site failed"
     elif ! run_playground_playwright; then
@@ -172,6 +174,11 @@ done
 TOTAL_COUNT=$((PASS_COUNT + FAIL_COUNT))
 echo
 echo "Total: ${TOTAL_COUNT} | Passed: ${PASS_COUNT} | Failed: ${FAIL_COUNT}"
+
+if [ "$TOTAL_COUNT" -ne $((${#NODE_VERSIONS[@]} * ${#REACT_MAJORS[@]})) ]; then
+  echo "One or more Node versions were skipped."
+  exit 1
+fi
 
 if [ "$FAIL_COUNT" -gt 0 ]; then
   exit 1

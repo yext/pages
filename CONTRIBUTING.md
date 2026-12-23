@@ -22,6 +22,29 @@ In most circumstance all changes should be associate with a unit test that lives
 
 - `pnpm run test` runs unit tests under each package.
 
+### Production compatibility tests
+
+Use Deno 1.46.3 on your PATH or set `DENO_BIN` to the absolute path of that binary.
+From the repository root, install Chromium once and rebuild PagesJS after source changes.
+
+```sh
+pnpm exec playwright install chromium
+pnpm --filter @yext/pages build
+pnpm test:compat
+```
+
+The suite builds a fixture with both artifact formats, stages the declared plugin files,
+and calls `PagesGenerator` directly in Deno without network or npm resolution. Chromium
+loads the returned HTML using only declared assets. This checks rendering and hydration
+without requiring the platform plugin host. Standalone redirect templates are tested
+only with `artifacts.json` because legacy `ci.json` excludes those bundles.
+
+CI also runs this suite for Node 20, 22, and 24 with both React 18 and 19.
+To run the full matrix locally, install nvm and the playground browsers with
+`pnpm exec playwright install`, then run `pnpm test:matrix:local`. The script
+temporarily changes the PagesJS development dependencies and restores the
+package manifest and lockfile on exit.
+
 ## Pull Request Guidelines
 
 - Checkout a topic branch from a base branch (e.g. `main`), and merge back against that branch.
