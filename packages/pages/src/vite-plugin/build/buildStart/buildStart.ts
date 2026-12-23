@@ -3,27 +3,20 @@ import { glob } from "glob";
 import logger from "../../log.js";
 import fs from "fs";
 import { fileURLToPath } from "url";
-import { PluginContext, EmitFile } from "rollup";
+import type { Rolldown } from "vite";
 import { ProjectStructure } from "../../../common/src/project/structure.js";
 import { Path } from "../../../common/src/project/path.js";
 import { convertToPosixPath } from "../../../common/src/template/paths.js";
 import { getGlobalClientServerRenderTemplates } from "../../../common/src/template/internal/getTemplateFilepaths.js";
 import { readdir } from "fs/promises";
-import { NormalizedInputOptions } from "rollup";
 import { getClientTemplateId } from "../../../common/src/template/client.js";
 
 export default (projectStructure: ProjectStructure) => {
-  return async function (this: PluginContext, inputOptions: NormalizedInputOptions): Promise<void> {
-    inputOptions.input = await discoverInputs(
-      projectStructure.getTemplatePaths(),
-      projectStructure.getRedirectPaths(),
-      projectStructure
-    );
+  return function (this: Rolldown.PluginContext): void {
     console.log(yextBanner);
     clean(new Path(projectStructure.config.rootFolders.dist).getAbsolutePath());
-    copyPluginFiles(this.emitFile);
-
-    await injectRenderer(this.emitFile, projectStructure);
+    copyPluginFiles(this);
+    injectRenderer(this, projectStructure);
   };
 };
 
@@ -39,7 +32,7 @@ const clean = (yextDir: string) => {
   }
 };
 
-const copyPluginFiles = (fileEmitter: EmitFile) => {
+const copyPluginFiles = (context: Rolldown.PluginContext) => {
   const finisher = logger.timedLog({
     startLog: "Copying Yext plugin files",
   });
@@ -59,7 +52,7 @@ const copyPluginFiles = (fileEmitter: EmitFile) => {
 
   pluginFiles.forEach((filepath) => {
     const filename = path.posix.join("plugin", path.basename(filepath));
-    fileEmitter({
+    context.emitFile({
       type: "asset",
       fileName: filename,
       source: fs.readFileSync(filepath).toString(),
@@ -70,13 +63,13 @@ const copyPluginFiles = (fileEmitter: EmitFile) => {
 };
 
 // Injects the renderer module which is needed for all sites built with yss as an entrypoint chunk.
-const injectRenderer = async (fileEmitter: EmitFile, projectStructure: ProjectStructure) => {
+const injectRenderer = (context: Rolldown.PluginContext, projectStructure: ProjectStructure) => {
   const finisher = logger.timedLog({
     startLog: "Injecting template renderer.",
   });
 
   const currentDir = fileURLToPath(new URL(".", import.meta.url));
-  fileEmitter({
+  context.emitFile({
     type: "chunk",
     id: path.join(currentDir, "rendering", "renderer.js"),
     fileName: `${projectStructure.config.subfolders.assets}/${projectStructure.config.subfolders.renderer}/templateRenderer.js`,

@@ -1,7 +1,7 @@
 import { PluginOption, Plugin } from "vite";
 import { ProjectStructure } from "../common/src/project/structure.js";
 import { build } from "./build/build.js";
-import { nodePolyfills } from "vite-plugin-node-polyfills";
+import { pagesNodePolyfills } from "./nodePolyfills.js";
 import { clientHydration } from "./clientHydration.js";
 import fs from "node:fs";
 import path from "path";
@@ -18,13 +18,7 @@ const plugin = async (): Promise<PluginOption[]> => {
   return [
     clientHydration(),
     build(projectStructure, pluginFilesizeLimit, pluginTotalFilesizeLimit),
-    nodePolyfills({
-      globals: {
-        Buffer: "build",
-        global: "build",
-        process: "build",
-      },
-    }),
+    pagesNodePolyfills(),
     hasPublicAssets ? copyPublicAssets(projectStructure) : null,
   ];
 };

@@ -1,5 +1,5 @@
-import { Plugin, UserConfig } from "vite";
-import buildStart from "./buildStart/buildStart.js";
+import type { Plugin, Rolldown, UserConfig } from "vite";
+import buildStart, { discoverInputs } from "./buildStart/buildStart.js";
 import closeBundle from "./closeBundle/closeBundle.js";
 import { ProjectStructure } from "../../common/src/project/structure.js";
 import { processEnvVariables } from "../../util/processEnvVariables.js";
@@ -21,10 +21,17 @@ export const build = async (
   pluginTotalFilesizeLimit: number
 ): Promise<Plugin> => {
   const { envVarConfig, subfolders } = projectStructure.config;
+  let siteConfig: UserConfig;
+  let external: Rolldown.ExternalOption | undefined;
 
   return {
     name: "vite-plugin:build",
     apply: "build",
+    configResolved(config) {
+      // Vite normalizes both rollupOptions and rolldownOptions here. Keep the
+      // site's inputs, output options and plugins out of standalone functions.
+      external = config.build.rolldownOptions.external;
+    },
     /**
      * Vite builds a single bundle. We need multiple bundles: GenerationPlugin (server), renderer, client,
      * serverless functions. The user's package.json scripts will invoke the Vite CLI to execute the server
@@ -35,36 +42,40 @@ export const build = async (
     writeBundle: {
       sequential: true,
       handler: async (): Promise<void> => {
-        await buildServerlessFunctions(projectStructure);
-        await buildModules(projectStructure);
+        await buildServerlessFunctions(projectStructure, external);
+        await buildModules(projectStructure, siteConfig);
       },
     },
-    config: async (): Promise<UserConfig> => {
+    config: async (config): Promise<UserConfig> => {
+      // Save the evaluated site config before adding the template entry points.
+      siteConfig = config;
       return {
         envDir: envVarConfig.envVarDir,
         envPrefix: envVarConfig.envVarPrefix,
         resolve: {
+          dedupe: ["react", "react-dom"],
           conditions: ["worker", "webworker"],
         },
         publicDir: false,
+        // Keep building with warnings for legacy styles such as nested @keyframes.
+        css: { lightningcss: { errorRecovery: true } },
         build: {
           target: "es2022",
           outDir: projectStructure.config.rootFolders.dist,
           manifest: true,
-          rollupOptions: {
+          rolldownOptions: {
+            input: await discoverInputs(
+              projectStructure.getTemplatePaths(),
+              projectStructure.getRedirectPaths(),
+              projectStructure
+            ),
             preserveEntrySignatures: "strict",
             output: {
               intro,
               assetFileNames: `${subfolders.assets}/${subfolders.static}/[name]-[hash][extname]`,
               chunkFileNames: `${subfolders.assets}/${subfolders.static}/[name]-[hash].js`,
               sanitizeFileName: false,
-              entryFileNames: () => {
-                return `${subfolders.assets}/[name].[hash].js`;
-              },
-              manualChunks: (id) => {
-                // Fixes an error where the output is prefixed like \x00commonjsHelpers-hash.js
-                if (id.includes("commonjsHelpers")) return "commonjsHelpers";
-              },
+              entryFileNames: `${subfolders.assets}/[name].[hash].js`,
             },
           },
           reportCompressedSize: false,

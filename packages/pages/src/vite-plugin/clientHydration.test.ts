@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { build, Plugin } from "vite";
 import { ProjectStructure } from "../common/src/project/structure.js";
 import { generateClientTemplate, getClientTemplateId } from "../common/src/template/client.js";
@@ -56,11 +56,9 @@ describe("virtual client hydration", { timeout: 30_000 }, () => {
       );
       fs.writeFileSync(clientPath, "existing client file must remain untouched");
       const originalFiles = fs.readdirSync(templatesDir).sort();
-      let watchedFiles: string[] = [];
       const inspectBuild: Plugin = {
         name: "inspect-client-build",
         buildEnd() {
-          watchedFiles = this.getWatchFiles();
           expect(fs.readdirSync(templatesDir).sort()).toEqual(originalFiles);
         },
       };
@@ -77,13 +75,13 @@ describe("virtual client hydration", { timeout: 30_000 }, () => {
         logLevel: "silent",
         publicDir: false,
         plugins: [clientHydration(), inspectBuild],
-        esbuild: { jsx: "automatic", jsxDev: false },
+        oxc: { jsx: { runtime: "automatic", development: false } },
         build: {
           outDir: path.join(tempDir, "dist"),
           manifest: true,
           assetsInlineLimit: 0,
           minify: false,
-          rollupOptions: {
+          rolldownOptions: {
             input: { "client/page": getClientTemplateId(templatePath) },
             external: ["react/jsx-runtime"],
             preserveEntrySignatures: "strict",
@@ -109,13 +107,23 @@ describe("virtual client hydration", { timeout: 30_000 }, () => {
       expect(Object.values(manifest)).toContainEqual(
         expect.objectContaining({ name: "client/page", isEntry: true, file: entry.fileName })
       );
-      expect(watchedFiles).toContain(templatePath.replaceAll(path.sep, "/"));
       expect(fs.readdirSync(templatesDir).sort()).toEqual(originalFiles);
       expect(fs.readFileSync(clientPath, "utf8")).toBe(
         "existing client file must remain untouched"
       );
     }
   );
+
+  it("watches the source template when loading a virtual client", () => {
+    const { templatesDir } = createProject();
+    const templatePath = path.join(templatesDir, "page.ts");
+    fs.writeFileSync(templatePath, "export default () => 'home';");
+    const { load } = clientHydration();
+    if (typeof load !== "function") throw new Error("Expected a client load hook");
+    const addWatchFile = vi.fn();
+    Reflect.apply(load, { addWatchFile }, [getClientTemplateId(templatePath)]);
+    expect(addWatchFile).toHaveBeenCalledWith(templatePath.replaceAll(path.sep, "/"));
+  });
 
   it("keeps templates without default exports as empty client modules", async () => {
     const { tempDir, templatesDir } = createProject();
@@ -127,7 +135,7 @@ describe("virtual client hydration", { timeout: 30_000 }, () => {
       root: tempDir,
       logLevel: "silent",
       plugins: [clientHydration()],
-      build: { write: false, rollupOptions: { input: getClientTemplateId(templatePath) } },
+      build: { write: false, rolldownOptions: { input: getClientTemplateId(templatePath) } },
     });
     expect(fs.readdirSync(templatesDir)).toEqual(["robots.ts"]);
   });
@@ -145,7 +153,7 @@ describe("virtual client hydration", { timeout: 30_000 }, () => {
         root: tempDir,
         logLevel: "silent",
         plugins: [clientHydration()],
-        build: { write: false, rollupOptions: { input: getClientTemplateId(templatePath) } },
+        build: { write: false, rolldownOptions: { input: getClientTemplateId(templatePath) } },
       })
     ).rejects.toThrow(/Could not resolve/);
     expect(fs.readdirSync(templatesDir).sort()).toEqual(["page.client.tsx", "page.tsx"]);

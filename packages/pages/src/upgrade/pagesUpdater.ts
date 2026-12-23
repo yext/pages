@@ -231,9 +231,9 @@ export const updatePagesJSToCurrentVersion = async () => {
  */
 export const updateDevDependencies = async () => {
   await updatePackageDependency("@vitejs/plugin-react", {
-    latestMajorVersion: "4",
+    specificVersion: "^6.4.0",
   });
-  await updatePackageDependency("vite", { latestMajorVersion: "5" });
+  await updatePackageDependency("vite", { specificVersion: "8.4.5" });
   await updatePackageDependency("@yext/search-headless-react", null);
   await updatePackageDependency("@yext/search-ui-react", null);
 };

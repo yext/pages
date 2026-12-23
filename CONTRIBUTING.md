@@ -36,7 +36,8 @@ pnpm test:compat
 The suite builds a fixture with both artifact formats, stages the declared plugin files,
 and calls `PagesGenerator` directly in Deno without network or npm resolution. Chromium
 loads the returned HTML using only declared assets. This checks rendering and hydration
-without requiring the platform plugin host. Standalone redirect templates are tested
+without requiring the platform plugin host. It also executes an HTTP function in Deno
+and mounts a standalone UMD module in Chromium. Standalone redirect templates are tested
 only with `artifacts.json` because legacy `ci.json` excludes those bundles.
 
 CI also runs this suite for Node 22 (22.12+), 24, and 26 with both React 18 and 19.
