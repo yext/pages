@@ -1,11 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { globSync } from "glob";
-import type { ArtifactStructure, Asset } from "../../src/common/src/artifacts/internal/types.js";
+import { buildFixture, files } from "./fixture.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const deno = process.env.DENO_BIN || "deno";
@@ -26,53 +25,8 @@ test("uses the requested Node and React versions", () => {
   expect(reactDom).toBe(react);
 });
 
-// Strip each configured root just as the artifact bundler does. Never give the
-// plugin or browser a fallback to the full Vite output.
-function files(site: string, patterns: Asset[]) {
-  const paths = new Map<string, string>();
-  for (const { root, pattern } of patterns) {
-    const cwd = join(site, root);
-    for (const file of globSync(pattern ?? "**/*", { cwd, nodir: true, posix: true })) {
-      paths.set(file, join(cwd, file));
-    }
-  }
-  return paths;
-}
-
 function stage(site: string, plugin: string, legacy: boolean) {
-  cpSync(join(here, "site"), site, { recursive: true });
-  // Browser is deliberately listed first so the worker build must omit that condition.
-  const probe = join(site, "node_modules", "test-runtime-target");
-  mkdirSync(probe, { recursive: true });
-  writeFileSync(
-    join(probe, "package.json"),
-    JSON.stringify({
-      name: "test-runtime-target",
-      type: "module",
-      exports: {
-        ".": { browser: "./browser.js", worker: "./worker.js", default: "./fallback.js" },
-      },
-    })
-  );
-  for (const target of ["worker", "fallback"]) {
-    writeFileSync(join(probe, target + ".js"), `export const target = "${target}";`);
-  }
-  writeFileSync(join(probe, "browser.css"), "button { color: rgb(93, 52, 18); }");
-  writeFileSync(
-    join(probe, "browser.js"),
-    'import "./browser.css"; export const target = "browser";'
-  );
-  if (legacy) {
-    mkdirSync(join(site, "sites-config"));
-    writeFileSync(join(site, "sites-config/ci.json"), '{"artifactStructure":{}}');
-  } else {
-    writeFileSync(join(site, "config.yaml"), "{}");
-  }
-  execFileSync(process.execPath, [join(here, "../../dist/bin/spawn.js"), "build"], {
-    cwd: site,
-    stdio: "inherit",
-  });
-
+  const { structure, generator } = buildFixture(site, plugin, legacy);
   const metadata = join(site, legacy ? "sites-config/features.json" : "dist/templates.json");
   const { features } = JSON.parse(readFileSync(metadata, "utf8"));
   expect(features).toEqual(
@@ -87,18 +41,12 @@ function stage(site: string, plugin: string, legacy: boolean) {
     ])
   );
 
-  const config = join(site, legacy ? "sites-config/ci.json" : "dist/artifacts.json");
-  const structure: ArtifactStructure = JSON.parse(readFileSync(config, "utf8")).artifactStructure;
   const generators = structure.plugins?.filter((p) => p.event === "ON_PAGE_GENERATE") ?? [];
   expect(generators).toHaveLength(1);
   expect(generators[0]).toMatchObject({
     pluginName: "PagesGenerator",
     functionName: "PagesGenerator",
   });
-  const generator = files(site, generators[0].sourceFiles);
-  for (const [file, source] of generator) {
-    cpSync(source, join(plugin, file));
-  }
   for (const file of ["invoke.js", "worker.js"]) {
     cpSync(join(here, file), join(plugin, file));
   }
@@ -248,7 +196,8 @@ for (const legacy of [false, true]) {
     });
 
     test("hydrates the server HTML using only published assets", async ({ page }) => {
-      const [store] = generate(input("store", { name: "Boston" }));
+      const message = '</ScRiPt><script>throw "unexpected"</script><!-- %MODE% & 雪 😀';
+      const [store] = generate(input("store", { name: "Boston", message }));
       expect(store.content).toContain("<h1>Boston</h1>");
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -275,6 +224,7 @@ for (const legacy of [false, true]) {
       await expect(button).toHaveText("boston: 0");
       await button.click();
       await expect(button).toHaveText("boston: 1");
+      await expect(page.locator("output")).toHaveText(message);
       expect(errors).toEqual([]);
     });
   });

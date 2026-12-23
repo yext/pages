@@ -4,6 +4,17 @@ import { TemplateRenderProps } from "./types.js";
 import { FeaturesConfig } from "../feature/features.js";
 import { SiteStream } from "../feature/stream.js";
 
+const pagePropsExpression = 'JSON.parse(document.getElementById("yext-page-props").textContent)';
+
+function getPagePropsScript(props: TemplateRenderProps, dev = false): string {
+  // Script contents are raw text. Escape every "<" so data cannot close the tag
+  // or enter the HTML parser's script comment state.
+  let json = JSON.stringify(props).replaceAll("<", "\\u003c");
+  // Vite replaces %ENV_NAME% in the entire HTML document during development.
+  if (dev) json = json.replaceAll("%", "\\u0025");
+  return `<script type="application/json" id="yext-page-props">${json}</script>`;
+}
+
 /**
  * Imports the custom hydration template and entrypoint template as modules and calls
  * the render function.
@@ -11,9 +22,7 @@ import { SiteStream } from "../feature/stream.js";
  * Dev has a separate function than {@link getHydrationTemplate} due to how Vite messes
  * with the import.meta.url.
  *
- * Output string is split into two strings. The first part is required for Vite to load in CSS
- * and the second part allows hydration. We want CSS to always load but hydration to be
- * controllable.
+ * Always import the template for CSS, even when hydration is disabled.
  *
  * @param clientRenderTemplatePath the path to the custom client render template
  * @param templateModulePath the path to the template module
@@ -36,13 +45,14 @@ export const getHydrationTemplateDev = (
     render(
     {
         Page: Component,
-        pageProps: ${getPagePropsString(props)},
+        pageProps: ${pagePropsExpression},
     }
     );
   `;
   }
 
-  return hydrationTemplate;
+  const data = hydrate ? getPagePropsScript(props, true) : "";
+  return `${data}<script type="module">${hydrationTemplate}</script>`;
 };
 
 /**
@@ -64,7 +74,7 @@ export const getHydrationTemplate = (
 ): string => {
   const posixModulePath = makeAbsolute(convertToPosixPath(templateModulePath));
   const posixRenderPath = makeAbsolute(convertToPosixPath(clientRenderTemplatePath));
-  return `
+  return `${getPagePropsScript(props)}<script type="module">
         const componentURL = new URL("${posixModulePath}", import.meta.url)
         const component = await import(componentURL);
 
@@ -74,14 +84,10 @@ export const getHydrationTemplate = (
         render.render(
         {
             Page: component.default,
-            pageProps: ${getPagePropsString(props)},
+            pageProps: ${pagePropsExpression},
         }
         );
-    `;
-};
-
-const getPagePropsString = (props: TemplateRenderProps) => {
-  return `JSON.parse(decodeURIComponent("${encodeURIComponent(JSON.stringify(props))}"))`;
+    </script>`;
 };
 
 const makeAbsolute = (path: string): string => {
@@ -111,10 +117,7 @@ const getCommonInjectedIndexHtml = (
   indexHtml = indexHtml.replace("<!--app-lang-->", appLanguage);
 
   if (clientHydrationString) {
-    indexHtml = injectIntoEndOfHead(
-      indexHtml,
-      `<script type="module">${clientHydrationString}</script>`
-    );
+    indexHtml = injectIntoEndOfHead(indexHtml, clientHydrationString);
   }
 
   if (headConfig) {
