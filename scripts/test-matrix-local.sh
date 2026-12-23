@@ -20,7 +20,7 @@ if ! command -v nvm >/dev/null 2>&1; then
   exit 1
 fi
 
-DEFAULT_NODE_VERSIONS=("20" "22" "24")
+DEFAULT_NODE_VERSIONS=("22" "24" "26")
 DEFAULT_REACT_MAJORS=("18" "19")
 
 NODE_VERSIONS=("${DEFAULT_NODE_VERSIONS[@]}")

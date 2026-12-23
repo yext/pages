@@ -491,7 +491,7 @@ export const installDependencies = async () => {
   }
 };
 
-const NODE_ENGINES = "^20.6.0 || ^22 || ^24";
+const NODE_ENGINES = "^22.12.0 || ^24 || ^26";
 
 /**
  * Update package engines to latest supported node versions.
@@ -517,22 +517,12 @@ export const updatePackageEngines = () => {
 /**
  * Checks the version of node that is currently installed and logs an error if it is unsupported.
  */
-export const checkNodeVersion = () => {
-  const ERR_MSG = "Could not determine node version. " + `Please install node ${NODE_ENGINES}.`;
-  try {
-    const nodeVersion = execSync("node -v");
-    if (!nodeVersion || nodeVersion.length < 4) {
-      console.log(ERR_MSG);
-      return;
-    }
-    const version = parseInt(nodeVersion.toString().split(".")[0].substring(1));
-    if (version !== 20 && version !== 22 && version !== 24) {
-      console.error(
-        `You are currently using an unsupported node version ${nodeVersion}. Please install node ${NODE_ENGINES}.`
-      );
-    }
-  } catch (_) {
-    console.log(ERR_MSG);
+export const checkNodeVersion = (nodeVersion = process.version) => {
+  const [major, minor] = nodeVersion.slice(1).split(".").map(Number);
+  if (!(major === 22 && minor >= 12) && major !== 24 && major !== 26) {
+    console.error(
+      `You are currently using an unsupported node version ${nodeVersion}. Please install node ${NODE_ENGINES}.`
+    );
   }
 };
 

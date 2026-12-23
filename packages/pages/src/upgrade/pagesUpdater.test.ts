@@ -1,11 +1,35 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import {
+  checkNodeVersion,
   moveTsxMapsImportsToPagesComponents,
   removeFetchImport,
   updateServerlessFunctionTypeReferences,
 } from "./pagesUpdater.js";
 import path from "path";
 import fs from "fs";
+
+describe("checkNodeVersion", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(["22.12.0", "24.0.0", "26.0.0"])("supports Node %s", (version) => {
+    checkNodeVersion(`v${version}`);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it.each(["20.19.0", "22.11.0", "23.0.0", "25.0.0"])(
+    "warns about unsupported Node %s",
+    (version) => {
+      checkNodeVersion(`v${version}`);
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining("^22.12.0 || ^24 || ^26"));
+    }
+  );
+});
 
 function testUpdater(
   beforeContent: string,
