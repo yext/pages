@@ -35,6 +35,7 @@ const Location = ({ document, relativePrefixToRoot }: TemplateRenderProps) => {
         disabled={!ready}
         onClick={() => setCount(count + 1)}
       >{`${document.slug}: ${count}`}</button>
+      {count > 0 && <output>{document.message}</output>}
     </main>
   );
 };

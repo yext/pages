@@ -47,6 +47,22 @@ To run the full matrix locally, install nvm and the playground browsers with
 temporarily changes the PagesJS development dependencies and restores the
 package manifest and lockfile on exit.
 
+### Deno generation benchmarks
+
+Use Deno 1.46.3 as above. Rebuild PagesJS before measuring each revision.
+
+```sh
+pnpm --filter @yext/pages build
+pnpm bench:deno
+```
+
+The benchmark builds the compatibility site and runs its staged `PagesGenerator` in
+Deno. Both input sizes render the same React tree. The larger one carries more
+related records in its hydration props. The output reports uncompressed byte counts
+and warm timings for rendering alone and rendering with JSON response serialization.
+Build time, worker startup and platform transport are excluded. Compare repeated runs
+on the same machine with the same React and Deno versions.
+
 ## Pull Request Guidelines
 
 - Checkout a topic branch from a base branch (e.g. `main`), and merge back against that branch.
