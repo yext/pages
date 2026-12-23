@@ -39,7 +39,7 @@ loads the returned HTML using only declared assets. This checks rendering and hy
 without requiring the platform plugin host. Standalone redirect templates are tested
 only with `artifacts.json` because legacy `ci.json` excludes those bundles.
 
-CI also runs this suite for Node 20, 22, and 24 with both React 18 and 19.
+CI also runs this suite for Node 22 (22.12+), 24, and 26 with both React 18 and 19.
 To run the full matrix locally, install nvm and the playground browsers with
 `pnpm exec playwright install`, then run `pnpm test:matrix:local`. The script
 temporarily changes the PagesJS development dependencies and restores the

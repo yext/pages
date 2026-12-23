@@ -33,7 +33,7 @@
     "@types/fs-extra": "^11.0.4",
     "@types/lodash": "^4.14.202",
     "@types/minimist": "^1.2.5",
-    "@types/node": "^20.0.0",
+    "@types/node": "^22.12.0",
     "@types/prompts": "^2.4.9",
     "@types/semver": "^7.5.6",
     "execa": "^8.0.1",
@@ -58,7 +58,7 @@
     "*.{ts,js,tsx,jsx}": "oxlint --fix"
   },
   "engines": {
-    "node": "^20.6.0 || ^22 || ^24"
+    "node": "^22.12.0 || ^24 || ^26"
   },
   "packageManager": "pnpm@9.12.3",
   "pnpm": {
