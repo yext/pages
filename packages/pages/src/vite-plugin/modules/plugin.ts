@@ -68,6 +68,8 @@ export const buildModules = async (
           minify: true,
           rolldownOptions: {
             input: modulePath,
+            // Vite's preload helper uses import.meta, which Rolldown replaces for UMD.
+            checks: { emptyImportMeta: false },
             output: {
               format: "umd",
               entryFileNames: `${moduleName}.umd.js`,
