@@ -74,7 +74,7 @@ export default class SourceFileParser {
     return;
   }
 
-  getVariableDeclarationByType(type: string): VariableDeclaration | undefined {
+  getVariableDeclarationByType(type: string): VariableDeclaration {
     const declaration =
       this.sourceFile.getVariableDeclaration((v) => v.getType().getText() === type) ??
       this.sourceFile.getVariableDeclaration((v) =>
@@ -84,7 +84,7 @@ export default class SourceFileParser {
           .endsWith("." + type)
       );
     if (declaration === undefined) {
-      throw new Error(`Type ${type} cannot be found.`);
+      throw new Error(`Type ${type} cannot be found in ${this.filepath}.`);
     }
     return declaration;
   }

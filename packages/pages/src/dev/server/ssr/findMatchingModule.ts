@@ -8,7 +8,9 @@ import { loadViteModule } from "./loadViteModule.js";
 import { getModuleFilepathsFromProjectStructure } from "../../../common/src/module/internal/getModuleFilepaths.js";
 import { getModuleName } from "../../../common/src/module/internal/getModuleConfig.js";
 import { ProjectStructure } from "../../../common/src/project/structure.js";
-import { createTsMorphProject } from "../../../common/src/parsers/sourceFileParser.js";
+import SourceFileParser, {
+  createTsMorphProject,
+} from "../../../common/src/parsers/sourceFileParser.js";
 import path from "path";
 import fs from "fs";
 
@@ -45,8 +47,7 @@ export const getModuleInfoFromModuleName = async (
   let moduleName = "";
   let modulePath = "";
   for (const moduleFilePath of moduleFilePaths) {
-    project.addSourceFileAtPath(moduleFilePath);
-    const thisModuleName = getModuleName(moduleFilePath);
+    const thisModuleName = getModuleName(new SourceFileParser(moduleFilePath, project));
     if (thisModuleName?.toLowerCase() === searchName.toLowerCase()) {
       moduleName = thisModuleName;
       modulePath = moduleFilePath;
@@ -59,8 +60,7 @@ export const getModuleInfoFromModuleName = async (
     for (const moduleFilePath of moduleFilePaths) {
       const folderName = moduleFilePath.split("/").slice(-2)[0];
       if (folderName.toLowerCase() === searchName.toLowerCase()) {
-        project.addSourceFileAtPath(moduleFilePath);
-        moduleName = getModuleName(moduleFilePath) || folderName;
+        moduleName = getModuleName(new SourceFileParser(moduleFilePath, project)) || folderName;
         modulePath = moduleFilePath;
         break;
       }

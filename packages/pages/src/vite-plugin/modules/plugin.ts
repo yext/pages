@@ -14,11 +14,15 @@ import { logErrorAndExit, logWarning } from "../../util/logError.js";
 import postcss from "postcss";
 import nested from "postcss-nested";
 import { createModuleLogger } from "../../common/src/module/internal/logger.js";
-import { getModuleName } from "../../common/src/module/internal/getModuleConfig.js";
+import {
+  getModuleComponentName,
+  getModuleName,
+} from "../../common/src/module/internal/getModuleConfig.js";
 
 type FileInfo = {
   path: string;
   name: string;
+  componentName: string;
 };
 
 export const buildModules = async (
@@ -41,15 +45,19 @@ export const buildModules = async (
       })
       .forEach((f) => {
         const filepath = path.resolve(f);
-        const moduleName = getModuleName(filepath);
+        const parser = new SourceFileParser(filepath, createTsMorphProject());
         const { name } = path.parse(filepath);
-        const resolvedModuleName = moduleName ?? name;
+        const resolvedModuleName = getModuleName(parser) ?? name;
         validateModuleNameForEntryFile(resolvedModuleName, filepath);
         // If that name exists already, don't overwrite the filepaths.
         // Example, if scope is declared, the scoped module's info should stay
         // in filepaths and not be overwritten by a non-scoped module.
         if (!Object.prototype.hasOwnProperty.call(filepaths, resolvedModuleName)) {
-          filepaths[resolvedModuleName] = { path: filepath, name: name };
+          filepaths[resolvedModuleName] = {
+            path: filepath,
+            name,
+            componentName: getModuleComponentName(parser),
+          };
         }
       });
   });
@@ -122,31 +130,31 @@ export const buildModules = async (
         reportCompressedSize: false,
       },
       define: processEnvVariables(envVarConfig.envVarPrefix),
-      plugins: [addWrappedCodePlugin(fileInfo.path, moduleName), pagesNodePolyfills()],
+      plugins: [addWrappedCodePlugin(fileInfo, moduleName), pagesNodePolyfills()],
     };
 
     await build(mergeConfig(viteConfig, moduleBuildConfig));
   }
 };
 
-const wrappedCode = (moduleName: string, containerName: string): string => {
+const wrappedCode = (componentName: string, containerName: string): string => {
   return `
   const moduleContainerForBuildUseOnly = document.getElementById('${containerName}');
   if (!moduleContainerForBuildUseOnly) {
     throw new Error('could not find ${containerName} element');
   }
   createRoot(moduleContainerForBuildUseOnly).render(
-    <${moduleName}/>
+    <${componentName}/>
   );`;
 };
 
-export default function addWrappedCodePlugin(path: string, moduleName: string): Plugin {
+function addWrappedCodePlugin(file: FileInfo, moduleName: string): Plugin {
   return {
     name: "wrapped-code-plugin",
     enforce: "pre",
     transform(source: string, id: string) {
-      if (id === path) {
-        return getReactImports(source) + source + extraModuleCode(path, moduleName);
+      if (id === file.path) {
+        return getReactImports(source) + source + wrappedCode(file.componentName, moduleName);
       }
       return null;
     },
@@ -191,22 +199,6 @@ const validateModuleNameForEntryFile = (moduleName: string, filepath: string): v
         `Module names must not contain path separators or relative path segments.`
     );
   }
-};
-
-/**
- * Adds custom code to module when bundled into umd.js.
- *
- * @param modulePath
- * @param name set by ModuleConfig or filename
- */
-const extraModuleCode = (modulePath: string, name: string) => {
-  const sfp = new SourceFileParser(modulePath, createTsMorphProject());
-  const declaration = sfp.getVariableDeclarationByType("Module");
-  if (declaration === undefined) {
-    throw new Error(`Cannot find variable Module in ${modulePath}`);
-  }
-  const moduleName = declaration.getName();
-  return wrappedCode(moduleName, name);
 };
 
 /**
