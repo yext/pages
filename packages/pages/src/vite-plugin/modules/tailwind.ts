@@ -12,7 +12,7 @@ export function findUnwrappedTailwindBase(source: string): string | undefined {
       if (!css.includes("@tailwind")) continue;
 
       let unwrapped = false;
-      postcss.parse(css, { from: filepath }).walkAtRules("tailwind", (rule) => {
+      postcss.parse(css, { from: filepath, map: false }).walkAtRules("tailwind", (rule) => {
         if (rule.params !== "base") return;
         let parent = rule.parent;
         while (parent?.type === "atrule") parent = parent.parent;
