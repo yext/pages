@@ -80,7 +80,13 @@ function stage(site: string, plugin: string, legacy: boolean) {
   for (const file of ["invoke.js", "worker.js"]) {
     cpSync(join(here, file), join(plugin, file));
   }
-  return files(site, structure.assets);
+  const api = structure.plugins?.find((p) => p.event === "API" && p.apiPath === "status");
+  if (!api) throw new Error("Missing status function");
+  const apiDir = join(site, "published-api");
+  for (const [file, source] of files(site, api.sourceFiles)) {
+    cpSync(source, join(apiDir, file));
+  }
+  return { assets: files(site, structure.assets), apiDir };
 }
 
 function input(feature: string, document = {}, pathOverride?: string) {
@@ -91,13 +97,45 @@ for (const legacy of [false, true]) {
   test.describe(legacy ? "ci.json" : "artifacts.json", () => {
     let assets: Map<string, string>;
     let plugin: string;
+    let apiDir: string;
 
     test.beforeAll(() => {
       const info = test.info();
       const installed = execFileSync(deno, ["--version"], { encoding: "utf8" });
       expect(installed.split(" ")[1], `Set DENO_BIN to Deno ${version}`).toBe(version);
       plugin = info.outputPath("plugin");
-      assets = stage(info.outputPath("site"), plugin, legacy);
+      ({ assets, apiDir } = stage(info.outputPath("site"), plugin, legacy));
+    });
+
+    test("inherits only the site's external dependencies for HTTP functions", () => {
+      const renderer = assets.get("assets/renderer/templateRenderer.js");
+      if (!renderer) throw new Error("Missing template renderer");
+      expect(readFileSync(renderer, "utf8")).toContain("__SITE_ONLY__");
+      const code = readFileSync(join(apiDir, "mod.ts"), "utf8");
+      expect(code).toMatch(/from ["']node:path["']/);
+      expect(code).not.toContain("__SITE_ONLY__");
+    });
+
+    test("executes the standalone HTTP function in Deno", () => {
+      const response = execFileSync(
+        deno,
+        ["run", "--no-config", "--no-check", "--no-npm", "--cached-only", "--allow-read=.", "-"],
+        {
+          cwd: apiDir,
+          input: 'import status from "./mod.ts"; console.log(JSON.stringify(await status()));',
+          encoding: "utf8",
+          timeout: 15_000,
+        }
+      );
+      expect(JSON.parse(response)).toEqual({ statusCode: 200, body: "cmVhZHk=", headers: {} });
+    });
+
+    test("mounts the standalone UMD module from published assets", async ({ page }) => {
+      const path = assets.get("modules/Status.umd.js");
+      if (!path) throw new Error("Missing Status module");
+      await page.setContent('<div id="Status"></div>');
+      await page.addScriptTag({ path });
+      await expect(page.locator("#Status output")).toHaveText("Module loaded");
     });
 
     function generate(...inputs: ReturnType<typeof input>[]) {

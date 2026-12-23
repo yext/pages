@@ -62,14 +62,14 @@
   },
   "packageManager": "pnpm@9.12.3",
   "pnpm": {
-    "peerDependencyRules": {
-      "allowedVersions": {
-        "vite": "^5.3.5"
-      }
-    },
     "overrides": {
       "esbuild": "0.28.1",
-      "js-yaml": "4.3.0"
+      "js-yaml": "4.3.0",
+      "vitepress>@vitejs/plugin-vue": "5.2.4",
+      "vitepress>vite": "6.4.6"
+    },
+    "patchedDependencies": {
+      "vite-plugin-node-polyfills@0.28.0": "patches/vite-plugin-node-polyfills@0.28.0.patch"
     }
   }
 }

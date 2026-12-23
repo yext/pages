@@ -1,0 +1,11 @@
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 8046888719efa1ceda28f616aedb36ca0d72c8ff..9e45c0a98f5b91b4f2967ef446690ae018a9e0e8 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -1,5 +1,5 @@
+ import type { Plugin } from 'vite';
+-import { type BooleanOrBuildTarget, type ModuleNameWithoutNodePrefix } from './utils';
++import { type BooleanOrBuildTarget, type ModuleNameWithoutNodePrefix } from './utils.js';
+ export declare type PolyfillOptions = {
+     /**
+      * Includes specific modules. If empty, includes all modules

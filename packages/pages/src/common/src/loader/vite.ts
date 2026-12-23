@@ -1,4 +1,4 @@
-import { InlineConfig, createLogger, createServer } from "vite";
+import { InlineConfig, createServer } from "vite";
 import { ProjectStructure } from "../project/structure.js";
 import { processEnvVariables } from "../../../util/processEnvVariables.js";
 import { pathToFileURL } from "node:url";
@@ -11,6 +11,7 @@ export const getViteServerConfig = (projectStructure: ProjectStructure): InlineC
     server: {
       middlewareMode: true,
     },
+    resolve: { dedupe: ["react", "react-dom"] },
     appType: "custom",
     envDir: projectStructure.config.envVarConfig.envVarDir,
     envPrefix: projectStructure.config.envVarConfig.envVarPrefix,
@@ -42,31 +43,36 @@ export const loadModules = async (
   const importedModules: ImportedModule[] = [];
 
   if (transpile) {
-    const customLogger = createLogger();
-    const customLoggerError = customLogger.error;
-    customLogger.error = (msg, options) => {
-      // See https://github.com/vitejs/vite/issues/14328
-      if (msg.includes("WebSocket server error: Port is already in use")) {
-        return;
-      }
-      customLoggerError(msg, options);
-    };
-
+    const config = getViteServerConfig(projectStructure);
+    // Metadata loading only uses SSR. Leave the websocket and client optimizer
+    // to the long-lived dev server.
     const vite = await createServer({
-      ...getViteServerConfig(projectStructure),
-      customLogger: customLogger,
+      ...config,
+      server: { ...config.server, ws: false },
+      plugins: [
+        {
+          name: "pages:ssr-metadata",
+          enforce: "post",
+          configEnvironment(name, options) {
+            // Clear includes added by site plugins so this server can't replace
+            // the dev server's optimized dependencies while it is running.
+            if (name === "client") {
+              options.optimizeDeps = { noDiscovery: true, include: [] };
+            }
+          },
+        },
+      ],
     });
-
-    for (const modulePath of modulePaths) {
-      const functionModule = await loadViteModule(vite, modulePath);
-
-      importedModules.push({
-        path: modulePath,
-        module: functionModule,
-      });
+    try {
+      for (const modulePath of modulePaths) {
+        importedModules.push({
+          path: modulePath,
+          module: await loadViteModule(vite, modulePath),
+        });
+      }
+    } finally {
+      await vite.close();
     }
-
-    await vite.close();
   } else {
     for (const modulePath of modulePaths) {
       importedModules.push({

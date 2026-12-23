@@ -1,4 +1,4 @@
-import { build, createLogger, InlineConfig, mergeConfig, UserConfig } from "vite";
+import { build, createLogger, type InlineConfig, type Rolldown } from "vite";
 import { ProjectStructure } from "../../common/src/project/structure.js";
 import { glob } from "glob";
 import path from "node:path";
@@ -6,11 +6,12 @@ import fs from "node:fs";
 import { convertToPosixPath } from "../../common/src/template/paths.js";
 import { processEnvVariables } from "../../util/processEnvVariables.js";
 import { FunctionMetadataParser } from "../../common/src/function/internal/functionMetadataParser.js";
-import { nodePolyfills } from "vite-plugin-node-polyfills";
+import { pagesNodePolyfills } from "../nodePolyfills.js";
 import pc from "picocolors";
 
 export const buildServerlessFunctions = async (
-  projectStructure: ProjectStructure
+  projectStructure: ProjectStructure,
+  external: Rolldown.ExternalOption | undefined
 ): Promise<void> => {
   if (!shouldBundleServerlessFunctions(projectStructure)) {
     return;
@@ -37,13 +38,9 @@ export const buildServerlessFunctions = async (
   const logger = createLogger();
   const loggerInfo = logger.info;
 
-  const viteConfigPath = projectStructure.getViteConfigPath()?.getAbsolutePath();
-  const viteConfigModule = viteConfigPath ? await import(viteConfigPath) : "";
-  const viteConfig = viteConfigModule ? (viteConfigModule.default as UserConfig) : undefined;
-
   for (const [name, filepath] of Object.entries(filepaths)) {
     logger.info = (msg, options) => {
-      if (msg.includes("building for production")) {
+      if (msg.includes("building client environment for production")) {
         loggerInfo(pc.green(`\nBuilding serverless function ${name}...`), options);
         return;
       }
@@ -67,40 +64,22 @@ export const buildServerlessFunctions = async (
           entry: { [name]: filepath },
           formats: ["es"],
         },
-        rollupOptions: {
+        rolldownOptions: {
+          external,
           output: {
-            // must use this over lib.fileName otherwise it always ends in .js
+            // Each function is deployed from its own directory, including lazy imports.
+            codeSplitting: false,
+            // lib.fileName always ends in .js.
             entryFileNames: `[name]/mod.ts`,
           },
         },
         reportCompressedSize: false,
       },
       define: processEnvVariables(envVarConfig.envVarPrefix),
-      plugins: [
-        nodePolyfills({
-          globals: {
-            Buffer: "build",
-            global: "build",
-            process: "build",
-          },
-        }),
-      ],
+      plugins: [pagesNodePolyfills()],
     };
 
-    const mergedConfig = viteConfig?.build?.rollupOptions?.external
-      ? mergeConfig(
-          {
-            build: {
-              rollupOptions: {
-                external: viteConfig.build.rollupOptions.external,
-              },
-            },
-          },
-          serverlessFunctionBuildConfig
-        )
-      : serverlessFunctionBuildConfig;
-
-    await build(mergedConfig);
+    await build(serverlessFunctionBuildConfig);
   }
 };
 

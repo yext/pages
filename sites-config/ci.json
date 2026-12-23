@@ -10,7 +10,8 @@
     "installDepsCmd": "npm install -g pnpm && pnpm install --ignore-scripts",
     "requiredFiles": [
       "package.json",
-      "pnpm-lock.json",
+      "pnpm-lock.yaml",
+      "patches/vite-plugin-node-polyfills@0.28.0.patch",
       "pnpm-workspace.yaml",
       ".npmrc",
       "packages/pages/package.json"

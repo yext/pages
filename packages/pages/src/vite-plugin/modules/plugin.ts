@@ -5,7 +5,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { convertToPosixPath } from "../../common/src/template/paths.js";
 import { processEnvVariables } from "../../util/processEnvVariables.js";
-import { nodePolyfills } from "vite-plugin-node-polyfills";
+import { pagesNodePolyfills } from "../nodePolyfills.js";
 import pc from "picocolors";
 import SourceFileParser, {
   createTsMorphProject,
@@ -21,7 +21,10 @@ type FileInfo = {
   name: string;
 };
 
-export const buildModules = async (projectStructure: ProjectStructure): Promise<void> => {
+export const buildModules = async (
+  projectStructure: ProjectStructure,
+  siteConfig: UserConfig
+): Promise<void> => {
   if (!shouldBundleModules(projectStructure)) {
     return;
   }
@@ -61,13 +64,11 @@ export const buildModules = async (projectStructure: ProjectStructure): Promise<
     );
   }
 
-  const viteConfigPath = projectStructure.getViteConfigPath()?.getAbsolutePath();
-  const viteConfigModule = viteConfigPath ? await import(viteConfigPath) : "";
-  const viteConfig = viteConfigModule ? (viteConfigModule.default as UserConfig) : undefined;
+  const viteConfig = cleanseUserViteConfig(siteConfig);
 
   for (const [moduleName, fileInfo] of Object.entries(filepaths)) {
     logger.info = (msg, options) => {
-      if (msg.includes("building for production")) {
+      if (msg.includes("building client environment for production")) {
         loggerInfo(pc.green(`\nBuilding ${moduleName} module...`));
         return;
       }
@@ -84,12 +85,8 @@ export const buildModules = async (projectStructure: ProjectStructure): Promise<
       },
       publicDir: false,
       css: {
+        lightningcss: { errorRecovery: true },
         postcss: getPostCssConfigFilepath(rootFolders, subfolders, fileInfo.name),
-      },
-      esbuild: {
-        logOverride: {
-          "css-syntax-error": "silent",
-        },
       },
       experimental: {
         renderBuiltUrl(filename: string, { type }: { type: "asset" | "public" }) {
@@ -114,29 +111,21 @@ export const buildModules = async (projectStructure: ProjectStructure): Promise<
         emptyOutDir: false,
         outDir: outdir,
         minify: true,
-        rollupOptions: {
+        rolldownOptions: {
           input: fileInfo.path,
           output: {
             format: "umd",
+            codeSplitting: false,
             entryFileNames: `${moduleName}.umd.js`,
           },
         },
         reportCompressedSize: false,
       },
       define: processEnvVariables(envVarConfig.envVarPrefix),
-      plugins: [
-        addWrappedCodePlugin(fileInfo.path, moduleName),
-        nodePolyfills({
-          globals: {
-            Buffer: "build",
-            global: "build",
-            process: "build",
-          },
-        }),
-      ],
+      plugins: [addWrappedCodePlugin(fileInfo.path, moduleName), pagesNodePolyfills()],
     };
 
-    await build(mergeConfig(cleanseUserViteConfig(viteConfig), moduleBuildConfig));
+    await build(mergeConfig(viteConfig, moduleBuildConfig));
   }
 };
 
@@ -186,7 +175,7 @@ const shouldBundleModules = (projectStructure: ProjectStructure) => {
 };
 
 /**
- * Guards Rollup output naming from path traversal by requiring module names
+ * Guards Rolldown output naming from path traversal by requiring module names
  * to be a single filename segment (no separators, absolute, or parent paths).
  */
 const validateModuleNameForEntryFile = (moduleName: string, filepath: string): void => {
@@ -287,15 +276,13 @@ const tailwindBaseExists = (): boolean => {
 /**
  * Removes items from the user-defined vite config that clash with the module build process.
  */
-const cleanseUserViteConfig = (config?: UserConfig) => {
-  if (!config) {
-    return {};
+const cleanseUserViteConfig = (config: UserConfig): UserConfig => {
+  const build = { ...config.build };
+  if (build.rolldownOptions) {
+    build.rolldownOptions = { ...build.rolldownOptions, output: undefined };
   }
-  config.plugins = [];
-
-  if (config.build?.rollupOptions?.output) {
-    config.build.rollupOptions.output = undefined;
+  if (build.rollupOptions) {
+    build.rollupOptions = { ...build.rollupOptions, output: undefined };
   }
-
-  return config;
+  return { ...config, plugins: [], build };
 };
