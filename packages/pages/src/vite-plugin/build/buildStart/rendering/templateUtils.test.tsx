@@ -90,6 +90,44 @@ describe("generateResponses", () => {
     expect(fn).toHaveBeenCalled();
   });
 
+  it("indexes styles once per manifest and isolates builds with identical filenames", async () => {
+    const file = "assets/server/template.js";
+    const readEntry = vi.fn(() => ({ file, isEntry: true, css: ["first.css"] }));
+    const first = {
+      ...manifest,
+      serverPaths: { name: file, other: "assets/server/other.js" },
+      bundlerManifest: {
+        shared: { file, css: ["ignored.css"] },
+        get template() {
+          return readEntry();
+        },
+        other: { file: "assets/server/other.js", isEntry: true, css: ["other.css"] },
+      },
+    };
+    const second = {
+      ...first,
+      bundlerManifest: { template: { file, isEntry: true, css: ["second.css"] } },
+    };
+    const render = async (build: Manifest, name = "name") => {
+      const result = await generateTemplateResponses(
+        { ...baseTemplateModule, config: { ...baseTemplateModule.config, name } },
+        baseProps,
+        { client: "", server: serverRenderTemplate },
+        build
+      );
+      return result.content;
+    };
+
+    expect(await render(first)).toContain('href="/first.css"');
+    expect(await render(first, "other")).toContain('href="/other.css"');
+    expect(await render(second)).toContain('href="/second.css"');
+    expect(await render(first)).toContain('href="/first.css"');
+    expect(readEntry).toHaveBeenCalledTimes(1);
+    expect(await render({ ...first, bundlerManifest: undefined })).not.toContain(
+      'rel="stylesheet"'
+    );
+  });
+
   it.each([
     { description: "scoped template", folder: "fr", extension: "jsx" },
     { description: "root template fallback", folder: "", extension: "tsx" },

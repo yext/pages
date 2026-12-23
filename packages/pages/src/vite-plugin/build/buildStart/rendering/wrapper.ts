@@ -8,6 +8,23 @@ import {
 import type { Manifest as ViteManifest } from "vite";
 import { PluginRenderTemplates } from "./templateUtils.js";
 
+// A Deno worker renders many documents with the same manifest. Keep the index local
+// to that manifest so different builds can safely reuse an emitted filename.
+const stylesByManifest = new WeakMap<Manifest, Map<string, string[]>>();
+
+function getStylesheets(manifest: Manifest, feature: string): string[] {
+  let styles = stylesByManifest.get(manifest);
+  if (!styles) {
+    styles = new Map();
+    const chunks: ViteManifest = manifest.bundlerManifest ?? {};
+    for (const chunk of Object.values(chunks)) {
+      if (chunk.isEntry && !styles.has(chunk.file)) styles.set(chunk.file, chunk.css ?? []);
+    }
+    stylesByManifest.set(manifest, styles);
+  }
+  return styles.get(manifest.serverPaths[feature]) ?? [];
+}
+
 export const reactWrapper = async <T extends TemplateRenderProps>(
   props: T,
   templateModuleInternal: TemplateModuleInternal<any, any>,
@@ -21,12 +38,6 @@ export const reactWrapper = async <T extends TemplateRenderProps>(
   const headConfig = templateModuleInternal.getHeadConfig
     ? templateModuleInternal.getHeadConfig(props)
     : undefined;
-
-  // The emitted server file identifies the selected scope and source extension.
-  const serverFile = manifest.serverPaths[templateModuleInternal.config.name];
-  const entry = Object.values(manifest.bundlerManifest as ViteManifest).find(
-    (chunk) => chunk.isEntry && chunk.file === serverFile
-  );
 
   let clientHydrationString;
   if (hydrate) {
@@ -59,7 +70,7 @@ export const reactWrapper = async <T extends TemplateRenderProps>(
   const clientInjectedServerHtml = getServerTemplatePlugin(
     clientHydrationString,
     html,
-    entry?.css ?? [],
+    getStylesheets(manifest, templateModuleInternal.config.name),
     getLang(headConfig, props),
     headConfig
   );

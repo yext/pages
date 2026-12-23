@@ -9,14 +9,41 @@ import { convertToPosixPath } from "../../../common/src/template/paths.js";
 
 export type BuildManifests = { server: ViteManifest; client: ViteManifest };
 
-/** Use the input aliases so hashes, scoped paths and dots in filenames need no parsing. */
-export function getEntryPaths(manifest: ViteManifest, folder: string): Record<string, string> {
-  const prefix = folder + "/";
-  const result: Record<string, string> = {};
-  for (const { isEntry, name, file } of Object.values(manifest)) {
-    if (isEntry && name?.startsWith(prefix)) result[name.slice(prefix.length)] = file;
+type Entries = Record<string, { key: string; chunk: ManifestChunk }>;
+type ManifestIndex = ReturnType<typeof indexBuildManifests>;
+
+/** Index by input alias, keeping the original Vite key for CSS and import lookups. */
+function indexEntries(manifest: ViteManifest, folders: string[]) {
+  const groups: Record<string, Entries> = Object.create(null);
+  for (const folder of folders) groups[folder] = Object.create(null);
+  for (const [key, chunk] of Object.entries(manifest)) {
+    if (!chunk.isEntry || !chunk.name) continue;
+    for (const folder of folders) {
+      const prefix = folder + "/";
+      if (chunk.name.startsWith(prefix)) {
+        groups[folder][chunk.name.slice(prefix.length)] = { key, chunk };
+      }
+    }
   }
-  return result;
+  return groups;
+}
+
+export function indexBuildManifests(manifests: BuildManifests, project: ProjectStructure) {
+  const { serverBundle, redirectBundle, clientBundle, renderBundle } = project.config.subfolders;
+  const server = indexEntries(manifests.server, [serverBundle, redirectBundle, renderBundle]);
+  const client = indexEntries(manifests.client, [clientBundle, renderBundle]);
+  return {
+    ...manifests,
+    templates: server[serverBundle],
+    redirects: server[redirectBundle],
+    clients: client[clientBundle],
+    serverRender: server[renderBundle],
+    clientRender: client[renderBundle],
+  };
+}
+
+function entryPaths(entries: Entries) {
+  return Object.fromEntries(Object.entries(entries).map(([name, { chunk }]) => [name, chunk.file]));
 }
 
 // Static imports may contain cycles. Dynamic imports load their own styles at runtime.
@@ -32,21 +59,10 @@ function collectStyles(manifest: ViteManifest, entries: ManifestChunk[], styles:
 }
 
 /** Resolve styles once per template, before the two graphs lose their separate namespaces. */
-function templateManifest(
-  { server, client }: BuildManifests,
-  templates: TemplateModuleCollection,
-  project: ProjectStructure
-) {
-  const { serverBundle, clientBundle, renderBundle } = project.config.subfolders;
-  const clientEntries = new Map(
-    Object.values(client)
-      .filter((c) => c.isEntry)
-      .map((c) => [c.name, c])
-  );
-  const serverRender = Object.values(server).find(
-    (c) => c.isEntry && c.name === `${renderBundle}/_server`
-  );
-  const clientRender = clientEntries.get(`${renderBundle}/_client`);
+function templateManifest(index: ManifestIndex, templates: TemplateModuleCollection) {
+  const { server, client } = index;
+  const serverRender = index.serverRender._server?.chunk;
+  const clientRender = index.clientRender._client?.chunk;
   if (!serverRender || !clientRender) throw new Error("Missing PagesJS render entry");
 
   const hydrated = new Set(
@@ -55,13 +71,11 @@ function templateManifest(
       .map((t) => t.templateName)
   );
   const manifest = { ...server };
-  for (const [key, entry] of Object.entries(server)) {
-    if (!entry.isEntry || !entry.name?.startsWith(serverBundle + "/")) continue;
-    const template = entry.name.slice(serverBundle.length + 1);
+  for (const [template, { key, chunk: entry }] of Object.entries(index.templates)) {
     const styles = new Set<string>();
     collectStyles(server, [entry, serverRender], styles);
     if (hydrated.has(template)) {
-      const browser = clientEntries.get(`${clientBundle}/${template}`);
+      const browser = index.clients[template]?.chunk;
       if (!browser) throw new Error(`Missing browser entry for ${template}`);
       collectStyles(client, [browser, clientRender], styles);
     }
@@ -75,7 +89,7 @@ export function generateManifestFile(
   templateModules: TemplateModuleCollection,
   redirectModules: RedirectModuleCollection,
   projectStructure: ProjectStructure,
-  manifests: BuildManifests
+  index: ManifestIndex
 ) {
   const { rootFolders, subfolders } = projectStructure.config;
   const featurePaths = (modules: ReadonlyMap<string, { path: string }>) =>
@@ -89,13 +103,13 @@ export function generateManifestFile(
   const manifest: Manifest = {
     serverPaths: featurePaths(templateModules),
     redirectPaths: featurePaths(redirectModules),
-    clientPaths: getEntryPaths(manifests.client, subfolders.clientBundle),
+    clientPaths: entryPaths(index.clients),
     renderPaths: {
-      ...getEntryPaths(manifests.server, subfolders.renderBundle),
-      ...getEntryPaths(manifests.client, subfolders.renderBundle),
+      ...entryPaths(index.serverRender),
+      ...entryPaths(index.clientRender),
     },
     projectStructure: projectStructure.config,
-    bundlerManifest: templateManifest(manifests, templateModules, projectStructure),
+    bundlerManifest: templateManifest(index, templateModules),
   };
 
   const dir = path.join(rootFolders.dist, subfolders.plugin);
