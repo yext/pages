@@ -139,9 +139,6 @@ importers:
       postcss:
         specifier: ^8.5.18
         version: 8.5.25
-      postcss-nested:
-        specifier: ^6.0.1
-        version: 6.0.1(postcss@8.5.25)
       pretty-ms:
         specifier: ^9.0.0
         version: 9.0.0
@@ -256,10 +253,10 @@ importers:
         version: link:../../packages/pages
       autoprefixer:
         specifier: ^10.4.14
-        version: 10.4.17(postcss@8.4.35)
+        version: 10.4.17(postcss@8.5.35)
       postcss:
-        specifier: ^8.4.24
-        version: 8.4.35
+        specifier: ^8.5.18
+        version: 8.5.35
       tailwindcss:
         specifier: ^3.3.2
         version: 3.4.1
@@ -293,10 +290,10 @@ importers:
         version: link:../../packages/pages
       autoprefixer:
         specifier: ^10.4.14
-        version: 10.4.17(postcss@8.4.35)
+        version: 10.4.17(postcss@8.5.35)
       postcss:
-        specifier: ^8.4.24
-        version: 8.4.35
+        specifier: ^8.5.18
+        version: 8.5.35
       tailwindcss:
         specifier: ^3.3.2
         version: 3.4.1
@@ -2945,11 +2942,6 @@ packages:
     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
     hasBin: true
 
-  nanoid@3.3.7:
-    resolution: {integrity: sha512-eSRppjcPIatRIMC1U6UngP8XFcz8MQWGQdt1MTBQ7NaAmvXDfvNxbvWV3x2y6CdEUciCSsDHDQZbhYaB8QEo2g==}
-    engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
-    hasBin: true
-
   napi-windows-process-start-time@0.1.0:
     resolution: {integrity: sha512-zHxhzKsIFu3elch3eFw69WEUGc79DFhbc3nD/WEOzWL/pFFLZRW13EHnuO0c+0YjncE5uCaS9ICHxOBXkb6vPw==}
     engines: {node: '>=20'}
@@ -3293,10 +3285,6 @@ packages:
 
   postcss-value-parser@4.2.0:
     resolution: {integrity: sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ==}
-
-  postcss@8.4.35:
-    resolution: {integrity: sha512-u5U8qYpBCpN13BsiEB0CbR1Hhh4Gc0zLFuedrHJKMctHCHAGrMdG0PRM/KErzAL3CU6/eckEtmHNB3x6e3c0vA==}
-    engines: {node: ^10 || ^12 || >=14}
 
   postcss@8.5.25:
     resolution: {integrity: sha512-DTPx3RWSSnWyzLxQnlH0rJP+EW5ekl16ZU4/psbIhA0e53kJfdgaN5vKM+xP7yJtXVu+nfdVFmlgFDEKAe4Pyw==}
@@ -3657,10 +3645,6 @@ packages:
   socks@2.8.3:
     resolution: {integrity: sha512-l5x7VUUWbjVFbafGLxPWkYsHIhEvmF85tbIeFZWc8ZPtoMyybuEhL7Jye/ooC4/d48FgOjSJXgsF/AJPYCW8Zw==}
     engines: {node: '>= 10.0.0', npm: '>= 3.0.0'}
-
-  source-map-js@1.0.2:
-    resolution: {integrity: sha512-R0XvVJ9WusLiqTCEiGCmICCMplcCkIwwR11mOSD9CR5u+IXYdiseeEuXCVAjS54zqwkLcPNnmU4OeJ6tUrWhDw==}
-    engines: {node: '>=0.10.0'}
 
   source-map-js@1.2.1:
     resolution: {integrity: sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==}
@@ -5352,7 +5336,7 @@ snapshots:
       '@vue/shared': 3.5.13
       entities: 4.5.0
       estree-walker: 2.0.2
-      source-map-js: 1.2.1
+      source-map-js: 1.3.0
 
   '@vue/compiler-dom@3.5.13':
     dependencies:
@@ -5369,7 +5353,7 @@ snapshots:
       estree-walker: 2.0.2
       magic-string: 0.30.17
       postcss: 8.5.35
-      source-map-js: 1.2.1
+      source-map-js: 1.3.0
 
   '@vue/compiler-ssr@3.5.13':
     dependencies:
@@ -5577,14 +5561,14 @@ snapshots:
 
   asynckit@0.4.0: {}
 
-  autoprefixer@10.4.17(postcss@8.4.35):
+  autoprefixer@10.4.17(postcss@8.5.35):
     dependencies:
       browserslist: 4.23.0
       caniuse-lite: 1.0.30001591
       fraction.js: 4.3.7
       normalize-range: 0.1.2
       picocolors: 1.0.0
-      postcss: 8.4.35
+      postcss: 8.5.35
       postcss-value-parser: 4.2.0
 
   available-typed-arrays@1.0.7:
@@ -7059,8 +7043,6 @@ snapshots:
 
   nanoid@3.3.20: {}
 
-  nanoid@3.3.7: {}
-
   napi-windows-process-start-time@0.1.0:
     optional: true
 
@@ -7442,28 +7424,28 @@ snapshots:
 
   possible-typed-array-names@1.0.0: {}
 
-  postcss-import@15.1.0(postcss@8.5.25):
+  postcss-import@15.1.0(postcss@8.5.35):
     dependencies:
-      postcss: 8.5.25
+      postcss: 8.5.35
       postcss-value-parser: 4.2.0
       read-cache: 1.0.0
       resolve: 1.22.8
 
-  postcss-js@4.0.1(postcss@8.5.25):
+  postcss-js@4.0.1(postcss@8.5.35):
     dependencies:
       camelcase-css: 2.0.1
-      postcss: 8.5.25
+      postcss: 8.5.35
 
-  postcss-load-config@4.0.2(postcss@8.5.25):
+  postcss-load-config@4.0.2(postcss@8.5.35):
     dependencies:
       lilconfig: 3.1.1
       yaml: 2.9.1
     optionalDependencies:
-      postcss: 8.5.25
+      postcss: 8.5.35
 
-  postcss-nested@6.0.1(postcss@8.5.25):
+  postcss-nested@6.0.1(postcss@8.5.35):
     dependencies:
-      postcss: 8.5.25
+      postcss: 8.5.35
       postcss-selector-parser: 6.0.15
 
   postcss-selector-parser@6.0.15:
@@ -7477,12 +7459,6 @@ snapshots:
       util-deprecate: 1.0.2
 
   postcss-value-parser@4.2.0: {}
-
-  postcss@8.4.35:
-    dependencies:
-      nanoid: 3.3.7
-      picocolors: 1.0.0
-      source-map-js: 1.0.2
 
   postcss@8.5.25:
     dependencies:
@@ -7924,8 +7900,6 @@ snapshots:
       ip-address: 9.0.5
       smart-buffer: 4.2.0
 
-  source-map-js@1.0.2: {}
-
   source-map-js@1.2.1: {}
 
   source-map-js@1.3.0: {}
@@ -8077,11 +8051,11 @@ snapshots:
       normalize-path: 3.0.0
       object-hash: 3.0.0
       picocolors: 1.0.0
-      postcss: 8.5.25
-      postcss-import: 15.1.0(postcss@8.5.25)
-      postcss-js: 4.0.1(postcss@8.5.25)
-      postcss-load-config: 4.0.2(postcss@8.5.25)
-      postcss-nested: 6.0.1(postcss@8.5.25)
+      postcss: 8.5.35
+      postcss-import: 15.1.0(postcss@8.5.35)
+      postcss-js: 4.0.1(postcss@8.5.35)
+      postcss-load-config: 4.0.2(postcss@8.5.35)
+      postcss-nested: 6.0.1(postcss@8.5.35)
       postcss-selector-parser: 6.0.15
       resolve: 1.22.8
       sucrase: 3.35.0

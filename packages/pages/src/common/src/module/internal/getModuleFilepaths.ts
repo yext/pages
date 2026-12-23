@@ -1,53 +1,39 @@
 import { globSync } from "glob";
 import path from "path";
-import { Path } from "../../project/path.js";
-import { convertToPosixPath } from "../../template/paths.js";
+import SourceFileParser, { createTsMorphProject } from "../../parsers/sourceFileParser.js";
+import { getModuleName } from "./getModuleConfig.js";
 import { ProjectStructure } from "../../project/structure.js";
-import { readdirSync } from "fs";
 import { ModuleClientServerRenderTemplates } from "../types.js";
 import { fileURLToPath } from "url";
 
-/**
- * Get all the module files in the provided module folder path(s).
- *
- * If there are files that share the same name between the provided
- * module folder paths, only the file found in the first visited path
- * from the list is included.
- *
- * @param paths a list of paths to collect module files from
- * @returns a list of module filepaths
- */
-export const getModuleFilepaths = (paths: Path[]): string[] => {
-  const moduleFilePaths: string[] = [];
-  const addedFilenames: Set<string> = new Set();
-  paths.forEach((p) => {
-    readdirSync(p.getAbsolutePath(), { withFileTypes: true })
-      .filter((dir) => dir.isDirectory())
-      .map((dir) => dir.name)
-      .forEach((dir) => {
-        const filePaths = globSync(convertToPosixPath(`${p.getAbsolutePath()}/${dir}/*.tsx`));
-        if (filePaths.length != 1) {
-          console.error(
-            `Multiple or no source files found for module "${dir}". There must be one .tsx file per module.`
-          );
-        }
-        const filePath = filePaths[0];
-        const fileName = path.basename(filePath);
-        if (!addedFilenames.has(fileName)) {
-          addedFilenames.add(fileName);
-          moduleFilePaths.push(filePath);
-        }
-      });
+/** Scoped entries come first. A configured name can override a differently named file. */
+export function* getModuleEntries(projectStructure: ProjectStructure) {
+  const seen = new Set<string>();
+  for (const root of projectStructure.getModulePaths()) {
+    const files = globSync("*/*.{jsx,tsx}", {
+      cwd: root.getAbsolutePath(),
+      absolute: true,
+      nodir: true,
+    });
+    for (const file of files) {
+      const modulePath = path.resolve(file);
+      const parser = new SourceFileParser(modulePath, createTsMorphProject());
+      const moduleName = getModuleName(parser) ?? path.parse(modulePath).name;
+      if (seen.has(moduleName)) continue;
+      seen.add(moduleName);
+      yield { moduleName, modulePath, parser };
+    }
+  }
+}
+
+export function getPostCssConfig(directory: string): string | undefined {
+  const files = globSync("postcss.config.{js,cjs,ts,mjs}", {
+    cwd: directory,
+    absolute: true,
+    nodir: true,
   });
-
-  return moduleFilePaths;
-};
-
-export const getModuleFilepathsFromProjectStructure = (
-  projectStructure: ProjectStructure
-): string[] => {
-  return getModuleFilepaths(projectStructure.getModulePaths());
-};
+  return files.length === 1 ? files[0] : undefined;
+}
 
 const globalClientRenderFilename = "_client.tsx";
 const globalServerRenderFilename = "_server.tsx";

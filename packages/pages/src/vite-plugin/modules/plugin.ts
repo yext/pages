@@ -1,137 +1,82 @@
-import { build, mergeConfig, Plugin, UserConfig } from "vite";
-import { ProjectStructure } from "../../common/src/project/structure.js";
-import { glob } from "glob";
+import { build, mergeConfig, type Plugin, type UserConfig } from "vite";
 import path from "node:path";
-import fs from "node:fs";
-import { convertToPosixPath } from "../../common/src/template/paths.js";
-import { processEnvVariables } from "../../util/processEnvVariables.js";
-import { pagesNodePolyfills } from "../nodePolyfills.js";
-import pc from "picocolors";
-import SourceFileParser, {
-  createTsMorphProject,
-} from "../../common/src/parsers/sourceFileParser.js";
-import { logErrorAndExit, logWarning } from "../../util/logError.js";
-import postcss from "postcss";
-import nested from "postcss-nested";
-import { createModuleLogger } from "../../common/src/module/internal/logger.js";
+import { ProjectStructure } from "../../common/src/project/structure.js";
+import { getModuleComponentName } from "../../common/src/module/internal/getModuleConfig.js";
 import {
-  getModuleComponentName,
-  getModuleName,
-} from "../../common/src/module/internal/getModuleConfig.js";
-
-type FileInfo = {
-  path: string;
-  name: string;
-  componentName: string;
-};
+  getModuleEntries,
+  getPostCssConfig,
+} from "../../common/src/module/internal/getModuleFilepaths.js";
+import { createModuleLogger } from "../../common/src/module/internal/logger.js";
+import { logErrorAndExit, logWarning } from "../../util/logError.js";
+import { createStandaloneBuildConfig } from "../standaloneBuild.js";
+import { findUnwrappedTailwindBase } from "./tailwind.js";
 
 export const buildModules = async (
   projectStructure: ProjectStructure,
   siteConfig: UserConfig
 ): Promise<void> => {
-  if (!shouldBundleModules(projectStructure)) {
-    return;
-  }
+  const { rootFolders, subfolders } = projectStructure.config;
+  const entries = Array.from(
+    getModuleEntries(projectStructure),
+    ({ moduleName, modulePath, parser }) => {
+      validateModuleNameForEntryFile(moduleName, modulePath);
+      return { moduleName, modulePath, componentName: getModuleComponentName(parser) };
+    }
+  );
+  if (!entries.length) return;
 
-  const { rootFolders, subfolders, envVarConfig } = projectStructure.config;
-  const outdir = path.join(rootFolders.dist, subfolders.modules);
-
-  const filepaths: { [s: string]: FileInfo } = Object.create(null);
-  const modulePaths = projectStructure.getModulePaths();
-  modulePaths.forEach((modulePath) => {
-    glob
-      .sync(convertToPosixPath(path.join(modulePath.path, "*/*.{jsx,tsx}")), {
-        nodir: true,
-      })
-      .forEach((f) => {
-        const filepath = path.resolve(f);
-        const parser = new SourceFileParser(filepath, createTsMorphProject());
-        const { name } = path.parse(filepath);
-        const resolvedModuleName = getModuleName(parser) ?? name;
-        validateModuleNameForEntryFile(resolvedModuleName, filepath);
-        // If that name exists already, don't overwrite the filepaths.
-        // Example, if scope is declared, the scoped module's info should stay
-        // in filepaths and not be overwritten by a non-scoped module.
-        if (!Object.prototype.hasOwnProperty.call(filepaths, resolvedModuleName)) {
-          filepaths[resolvedModuleName] = {
-            path: filepath,
-            name,
-            componentName: getModuleComponentName(parser),
-          };
-        }
-      });
-  });
-
-  const logger = createModuleLogger();
-  const loggerInfo = logger.info;
-
-  if (tailwindBaseExists()) {
-    // TODO add link to recommended implementation for user.
+  const unwrappedBase = findUnwrappedTailwindBase(rootFolders.source);
+  if (unwrappedBase) {
     logWarning(
-      `Please be aware that using @tailwind base applies styles globally. This can affect code outside of the widget.`
+      `${unwrappedBase} contains an unwrapped @tailwind base. If included in a widget, it can apply styles outside the widget.`
     );
   }
 
   const viteConfig = cleanseUserViteConfig(siteConfig);
-
-  for (const [moduleName, fileInfo] of Object.entries(filepaths)) {
-    logger.info = (msg, options) => {
-      if (msg.includes("building client environment for production")) {
-        loggerInfo(pc.green(`\nBuilding ${moduleName} module...`));
-        return;
-      }
-      loggerInfo(msg, options);
-    };
-
-    const moduleBuildConfig = {
-      customLogger: logger,
-      configFile: false,
-      envDir: envVarConfig.envVarDir,
-      envPrefix: envVarConfig.envVarPrefix,
-      resolve: {
-        conditions: ["worker", "webworker"],
-      },
-      publicDir: false,
-      css: {
-        lightningcss: { errorRecovery: true },
-        postcss: getPostCssConfigFilepath(rootFolders, subfolders, fileInfo.name),
-      },
-      experimental: {
-        renderBuiltUrl(filename: string, { type }: { type: "asset" | "public" }) {
-          let domain = `http://localhost:8000`;
-          if (typeof process.env.YEXT_SITE_ARGUMENT !== "undefined") {
-            try {
-              domain = new URL(
-                "https://" + JSON.parse(process.env.YEXT_SITE_ARGUMENT).productionDomain
-              ).origin;
-            } catch (_) {
-              logErrorAndExit("Cannot parse YEXT_SITE_ARGUMENT");
-            }
-          }
-          if (type === "asset" && domain) {
-            return `${domain}/${subfolders.modules}/${filename}`;
-          }
-          return filename;
+  const rootPostCss = getPostCssConfig(process.cwd());
+  for (const { moduleName, modulePath, componentName } of entries) {
+    const moduleBuildConfig = createStandaloneBuildConfig(
+      projectStructure,
+      subfolders.modules,
+      `${moduleName} module`,
+      {
+        customLogger: createModuleLogger(),
+        css: {
+          lightningcss: { errorRecovery: true },
+          postcss: getPostCssConfig(path.dirname(modulePath)) ?? rootPostCss,
         },
-      },
-      build: {
-        chunkSizeWarningLimit: 2000,
-        emptyOutDir: false,
-        outDir: outdir,
-        minify: true,
-        rolldownOptions: {
-          input: fileInfo.path,
-          output: {
-            format: "umd",
-            codeSplitting: false,
-            entryFileNames: `${moduleName}.umd.js`,
+        experimental: {
+          renderBuiltUrl(filename: string, { type }: { type: "asset" | "public" }) {
+            let domain = `http://localhost:8000`;
+            if (typeof process.env.YEXT_SITE_ARGUMENT !== "undefined") {
+              try {
+                domain = new URL(
+                  "https://" + JSON.parse(process.env.YEXT_SITE_ARGUMENT).productionDomain
+                ).origin;
+              } catch (_) {
+                logErrorAndExit("Cannot parse YEXT_SITE_ARGUMENT");
+              }
+            }
+            if (type === "asset" && domain) {
+              return `${domain}/${subfolders.modules}/${filename}`;
+            }
+            return filename;
           },
         },
-        reportCompressedSize: false,
-      },
-      define: processEnvVariables(envVarConfig.envVarPrefix),
-      plugins: [addWrappedCodePlugin(fileInfo, moduleName), pagesNodePolyfills()],
-    };
+        build: {
+          chunkSizeWarningLimit: 2000,
+          minify: true,
+          rolldownOptions: {
+            input: modulePath,
+            output: {
+              format: "umd",
+              entryFileNames: `${moduleName}.umd.js`,
+            },
+          },
+        },
+        plugins: [addWrappedCodePlugin(modulePath, componentName, moduleName)],
+      }
+    );
 
     await build(mergeConfig(viteConfig, moduleBuildConfig));
   }
@@ -148,13 +93,17 @@ const wrappedCode = (componentName: string, containerName: string): string => {
   );`;
 };
 
-function addWrappedCodePlugin(file: FileInfo, moduleName: string): Plugin {
+function addWrappedCodePlugin(
+  modulePath: string,
+  componentName: string,
+  moduleName: string
+): Plugin {
   return {
     name: "wrapped-code-plugin",
     enforce: "pre",
     transform(source: string, id: string) {
-      if (id === file.path) {
-        return getReactImports(source) + source + wrappedCode(file.componentName, moduleName);
+      if (id === modulePath) {
+        return getReactImports(source) + source + wrappedCode(componentName, moduleName);
       }
       return null;
     },
@@ -177,11 +126,6 @@ const hasCreateRootImportFromReactDomClient = (source: string): boolean =>
     source
   );
 
-const shouldBundleModules = (projectStructure: ProjectStructure) => {
-  const { rootFolders, subfolders } = projectStructure.config;
-  return fs.existsSync(path.join(rootFolders.source, subfolders.modules));
-};
-
 /**
  * Guards Rolldown output naming from path traversal by requiring module names
  * to be a single filename segment (no separators, absolute, or parent paths).
@@ -199,70 +143,6 @@ const validateModuleNameForEntryFile = (moduleName: string, filepath: string): v
         `Module names must not contain path separators or relative path segments.`
     );
   }
-};
-
-/**
- * Returns the postcss.config filepath if it exists in the module.
- * Else returns the root postcss.config filepath.
- * If there is none, throws error.
- *
- * @param rootFolders
- * @param subfolders
- * @param filename of module
- * @returns string
- */
-const getPostCssConfigFilepath = (
-  rootFolders: any,
-  subfolders: any,
-  filename: string
-): string | undefined => {
-  const filePath = path.join(rootFolders.source, subfolders.modules, `${filename}/postcss.config`);
-  let filePaths = glob.sync(filePath + ".{js,cjs,ts,mjs}");
-  if (filePaths.length == 1) {
-    return filePaths[0];
-  }
-
-  filePaths = glob.sync("postcss.config" + ".{js,cjs,ts,mjs}");
-  if (filePaths.length == 1) {
-    return filePaths[0];
-  }
-
-  return;
-};
-
-/**
- * Looks at all css files in src and returns true
- * if there is an unwrapped tailwind base.
- *
- * @returns boolean
- */
-const tailwindBaseExists = (): boolean => {
-  const files = glob.sync("./src/**/*.css");
-  let isTailwindBaseInRule = false;
-  for (const filePath of files) {
-    try {
-      const data = fs.readFileSync(filePath, "utf8");
-      postcss([nested])
-        .process(data, { from: undefined })
-        .then((result) => {
-          result.root.walkRules((rule) => {
-            // Check if the rule contains @tailwind base
-            if (rule.toString().includes("@tailwind base")) {
-              isTailwindBaseInRule = true;
-            }
-          });
-        })
-        .then(() => {
-          if (data.includes(`@tailwind base`) && !isTailwindBaseInRule) {
-            return true;
-          }
-        });
-    } catch (_) {
-      // Purposefully ignore error, in case user has odd file we want to skip.
-      return false;
-    }
-  }
-  return false;
 };
 
 /**

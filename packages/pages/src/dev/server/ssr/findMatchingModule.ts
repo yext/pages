@@ -5,14 +5,12 @@ import {
 } from "../../../common/src/module/internal/types.js";
 import { ModuleDefinition } from "../../../common/src/module/types.js";
 import { loadViteModule } from "./loadViteModule.js";
-import { getModuleFilepathsFromProjectStructure } from "../../../common/src/module/internal/getModuleFilepaths.js";
-import { getModuleName } from "../../../common/src/module/internal/getModuleConfig.js";
+import {
+  getModuleEntries,
+  getPostCssConfig,
+} from "../../../common/src/module/internal/getModuleFilepaths.js";
 import { ProjectStructure } from "../../../common/src/project/structure.js";
-import SourceFileParser, {
-  createTsMorphProject,
-} from "../../../common/src/parsers/sourceFileParser.js";
-import path from "path";
-import fs from "fs";
+import path from "node:path";
 
 export interface ModuleInfo {
   moduleName: string;
@@ -29,58 +27,27 @@ export const loadModuleInternal = async (
   return convertModuleDefinitionToModuleInternal(moduleFilePath, moduleDefinition);
 };
 
-/**
- * Finds module info by searching src/modules by module.config.name then by
- * folder name. Returns info for the matching module or undefined if not
- * found.
- *
- * @param searchName
- * @param projectStructure
- * @return moduleInfo
- */
+/** Prefer the deployed module name, with the folder name as a dev alias. */
 export const getModuleInfoFromModuleName = async (
   searchName: string,
   projectStructure: ProjectStructure
 ): Promise<ModuleInfo | undefined> => {
-  const moduleFilePaths = getModuleFilepathsFromProjectStructure(projectStructure);
-  const project = createTsMorphProject();
-  let moduleName = "";
-  let modulePath = "";
-  for (const moduleFilePath of moduleFilePaths) {
-    const thisModuleName = getModuleName(new SourceFileParser(moduleFilePath, project));
-    if (thisModuleName?.toLowerCase() === searchName.toLowerCase()) {
-      moduleName = thisModuleName;
-      modulePath = moduleFilePath;
+  const target = searchName.toLowerCase();
+  let match: Pick<ModuleInfo, "moduleName" | "modulePath"> | undefined;
+  for (const { moduleName, modulePath } of getModuleEntries(projectStructure)) {
+    if (moduleName.toLowerCase() === target) {
+      match = { moduleName, modulePath };
       break;
     }
-  }
-
-  // Use file path that matches given name if none match the config.name
-  if (!modulePath || !moduleName) {
-    for (const moduleFilePath of moduleFilePaths) {
-      const folderName = moduleFilePath.split("/").slice(-2)[0];
-      if (folderName.toLowerCase() === searchName.toLowerCase()) {
-        moduleName = getModuleName(new SourceFileParser(moduleFilePath, project)) || folderName;
-        modulePath = moduleFilePath;
-        break;
-      }
+    if (!match && path.basename(path.dirname(modulePath)).toLowerCase() === target) {
+      match = { moduleName, modulePath };
     }
   }
 
-  if (!modulePath || !moduleName) {
+  if (!match) {
     console.error(`Could not find module for "${searchName}"`);
     return;
   }
 
-  let postCssPath: string | undefined = path.resolve(modulePath, "../postcss.config.js");
-
-  if (!fs.existsSync(postCssPath)) {
-    postCssPath = undefined;
-  }
-
-  return {
-    moduleName: moduleName,
-    modulePath: modulePath,
-    postCssPath: postCssPath,
-  };
+  return { ...match, postCssPath: getPostCssConfig(path.dirname(match.modulePath)) };
 };
