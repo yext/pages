@@ -49,11 +49,12 @@ export const build = async (
         throw new Error("PagesJS requires both server and client build manifests.");
       }
 
-      await buildServerlessFunctions(projectStructure, external);
+      const functions = await buildServerlessFunctions(projectStructure, external);
       await buildModules(projectStructure, siteConfig);
       await finalizeBuild(
         projectStructure,
         { server: ssr.manifest, client: client.manifest },
+        functions,
         pluginFilesizeLimit,
         pluginTotalFilesizeLimit
       );

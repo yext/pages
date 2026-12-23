@@ -39,39 +39,34 @@ export interface FunctionConfigInternal {
   functionName: string;
 }
 
-/**
- * Converts user-provided function information to an internal module.
- * @param functionFilepath the filepath information for the function
- * @param functionModule the public function module to convert
- */
+/** Deployment metadata comes entirely from the path, including the trigger and route. */
+export const getFunctionMetadata = (
+  filePath: path.ParsedPath,
+  projectStructure: ProjectStructure
+): FunctionModuleInternal => {
+  const { name, slug, functionType } = new FunctionMetadataParser(
+    path.format(filePath),
+    projectStructure
+  ).functionMetadata;
+  return {
+    config: {
+      name,
+      functionName: "default",
+      event: convertToPluginEvent(functionType),
+    },
+    filePath,
+    slug,
+  };
+};
+
 export const convertFunctionModuleToFunctionModuleInternal = (
   functionFilepath: path.ParsedPath,
   functionModule: FunctionModule,
   projectStructure: ProjectStructure
 ): FunctionModuleInternal => {
-  const fmp = new FunctionMetadataParser(path.format(functionFilepath), projectStructure);
-  const { filepath, name, slug, functionType } = fmp.functionMetadata;
-
-  if (functionType === "http" || functionType === "onUrlChange") {
-    validateFunctionModule(functionFilepath.dir, functionModule);
-
-    return {
-      default: functionModule.default,
-      config: {
-        name: name,
-        functionName: "default",
-        event: convertToPluginEvent(functionType),
-      },
-      filePath: path.parse(filepath),
-      slug: slug,
-    };
-  } else {
-    throw new Error(
-      `Cannot load ${path.format(
-        functionFilepath
-      )}.\nAll Serverless Functions should live in src/functions/http or src/functions/onUrlChange.`
-    );
-  }
+  const metadata = getFunctionMetadata(functionFilepath, projectStructure);
+  validateFunctionModule(functionFilepath.dir, functionModule);
+  return { ...metadata, default: functionModule.default };
 };
 
 export const convertToPluginEvent = (event: string): PluginEvent => {

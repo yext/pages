@@ -1,44 +1,32 @@
 import { build, createLogger, type InlineConfig, type Rolldown } from "vite";
 import { ProjectStructure } from "../../common/src/project/structure.js";
-import { glob } from "glob";
 import path from "node:path";
-import fs from "node:fs";
-import { convertToPosixPath } from "../../common/src/template/paths.js";
 import { processEnvVariables } from "../../util/processEnvVariables.js";
-import { FunctionMetadataParser } from "../../common/src/function/internal/functionMetadataParser.js";
+import { getFunctionFilepaths } from "../../common/src/function/internal/getFunctionFilepaths.js";
+import {
+  indexFunctions,
+  type FunctionModuleCollection,
+} from "../../common/src/function/internal/loader.js";
+import { getFunctionMetadata } from "../../common/src/function/internal/types.js";
 import { pagesNodePolyfills } from "../nodePolyfills.js";
 import pc from "picocolors";
 
 export const buildServerlessFunctions = async (
   projectStructure: ProjectStructure,
   external: Rolldown.ExternalOption | undefined
-): Promise<void> => {
-  if (!shouldBundleServerlessFunctions(projectStructure)) {
-    return;
-  }
-
+): Promise<FunctionModuleCollection> => {
   const { rootFolders, subfolders, envVarConfig } = projectStructure.config;
   const outdir = path.join(rootFolders.dist, subfolders.serverlessFunctions);
-
-  const filepaths: { [entryAlias: string]: string } = {};
-  glob
-    .sync(
-      convertToPosixPath(
-        path.join(rootFolders.source, subfolders.serverlessFunctions, "**/*.{js,ts}")
-      ),
-      { nodir: true }
-    )
-    .forEach((f) => {
-      const filepath = path.resolve(f);
-      const fmp = new FunctionMetadataParser(filepath, projectStructure);
-      const { name } = fmp.functionMetadata;
-      filepaths[name] = filepath;
-    });
+  const files = getFunctionFilepaths(path.join(rootFolders.source, subfolders.serverlessFunctions));
+  const functions = indexFunctions(
+    files.map((file) => getFunctionMetadata(file, projectStructure))
+  );
 
   const logger = createLogger();
   const loggerInfo = logger.info;
 
-  for (const [name, filepath] of Object.entries(filepaths)) {
+  for (const [name, { filePath }] of functions) {
+    const filepath = path.format(filePath);
     logger.info = (msg, options) => {
       if (msg.includes("building client environment for production")) {
         loggerInfo(pc.green(`\nBuilding serverless function ${name}...`), options);
@@ -76,14 +64,24 @@ export const buildServerlessFunctions = async (
         reportCompressedSize: false,
       },
       define: processEnvVariables(envVarConfig.envVarPrefix),
-      plugins: [pagesNodePolyfills()],
+      plugins: [
+        pagesNodePolyfills(),
+        {
+          name: "pages:validate-serverless-function",
+          generateBundle(_, bundle) {
+            // Check the emitted entry, including re-exports, without executing user code in Node.
+            const entry = Object.values(bundle).find(
+              (file) => file.type === "chunk" && file.isEntry
+            );
+            if (entry?.type !== "chunk" || !entry.exports.includes("default")) {
+              this.error(`${filepath} is missing a default export.`);
+            }
+          },
+        },
+      ],
     };
 
     await build(serverlessFunctionBuildConfig);
   }
-};
-
-export const shouldBundleServerlessFunctions = (projectStructure: ProjectStructure) => {
-  const { rootFolders, subfolders } = projectStructure.config;
-  return fs.existsSync(path.join(rootFolders.source, subfolders.serverlessFunctions));
+  return functions;
 };

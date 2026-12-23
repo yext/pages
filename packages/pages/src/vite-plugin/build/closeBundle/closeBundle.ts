@@ -1,4 +1,5 @@
 import * as path from "path";
+import type { FunctionModuleCollection } from "../../../common/src/function/internal/loader.js";
 import logger from "../../log.js";
 import { type BuildManifests, generateManifestFile, getEntryPaths } from "./manifest.js";
 import { ProjectStructure } from "../../../common/src/project/structure.js";
@@ -26,6 +27,7 @@ import {
 export async function finalizeBuild(
   projectStructure: ProjectStructure,
   manifests: BuildManifests,
+  functions: FunctionModuleCollection,
   pluginFilesizeLimit: number,
   pluginTotalFilesizeLimit: number
 ) {
@@ -123,8 +125,7 @@ export async function finalizeBuild(
         )
       );
 
-      // src/functions are validated in this process
-      await createArtifactsJson(artifactPath.getAbsolutePath(), projectStructure);
+      await createArtifactsJson(artifactPath.getAbsolutePath(), projectStructure, functions);
 
       finisher.succeed("Successfully wrote artifacts.json");
     } catch (e: any) {
@@ -136,11 +137,11 @@ export async function finalizeBuild(
     try {
       const sitesConfigAbsolutePath = projectStructure.getSitesConfigPath().getAbsolutePath();
 
-      // src/functions are validated in this process
       await updateCiConfig(
         path.join(sitesConfigAbsolutePath, projectStructure.config.sitesConfigFiles.ci),
         false,
-        projectStructure
+        projectStructure,
+        functions
       );
       finisher.succeed("Successfully updated ci.json");
     } catch (e: any) {
