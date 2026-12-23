@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { normalizePath, type Rolldown } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectStructure } from "../../common/src/project/structure.js";
 import { getModuleInfoFromModuleName } from "../../dev/server/ssr/findMatchingModule.js";
@@ -72,6 +73,53 @@ describe("widget builds", () => {
     expect(code).toContain("Scoped widget");
     expect(code).toContain("scoped-color");
   });
+
+  it.each([undefined, true])(
+    "preserves widget import.meta diagnostics with emptyImportMeta set to %s",
+    async (emptyImportMeta) => {
+      write(
+        "src/modules/Warnings/Entry.tsx",
+        `
+        import "./source.js";
+        import "./load.js";
+        export const config = { name: "widget" };
+        const Widget: Module = () => <span>Widget</span>;
+        export default Widget;
+      `
+      );
+      // Long lines make Rolldown report the original span as offsets.
+      const source = write(
+        "src/modules/Warnings/source.js",
+        `import.meta.url && console.log("${"x".repeat(10000)}");`
+      );
+      const loader = write(
+        "src/modules/Warnings/load.js",
+        `globalThis.filler = "${"x".repeat(10000)}"; void import("./lazy.js");`
+      );
+      write("src/modules/Warnings/lazy.js", 'console.log("Lazy module");');
+      fs.symlinkSync(path.join(cwd, "node_modules"), "node_modules", "junction");
+
+      const onLog = vi.fn<NonNullable<Rolldown.InputOptions["onLog"]>>();
+      await buildModules(project, {
+        build: { rolldownOptions: { checks: { emptyImportMeta }, onLog } },
+      });
+
+      const importMetaWarningIds = onLog.mock.calls
+        .filter(([level, log]) => level === "warn" && log.code === "EMPTY_IMPORT_META")
+        .map(([, log]) => log.id);
+      if (emptyImportMeta) {
+        expect(importMetaWarningIds).toEqual(
+          expect.arrayContaining([
+            normalizePath(source),
+            normalizePath(loader),
+            "\0vite/preload-helper.js",
+          ])
+        );
+      } else {
+        expect(importMetaWarningIds).toEqual([normalizePath(source)]);
+      }
+    }
+  );
 
   it("keeps distinct names with the same filename and prefers entry names over folder aliases", async () => {
     write("src/modules/brand/Results/index.tsx", 'export const config = {name: "search"};');
