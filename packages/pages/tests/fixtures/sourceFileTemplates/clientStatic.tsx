@@ -5,6 +5,10 @@ import PageLayout from "../components/PageLayout";
 import "../index.css";
 import { ExternalImage } from "../types/ExternalImage";
 
+type ExternalImageRenderData = TemplateRenderProps & {
+  externalImage: ExternalImage;
+};
+
 const Static: Template<ExternalImageRenderData> = ({ externalImage }) => {
   return (
     <>
@@ -18,9 +22,6 @@ const Static: Template<ExternalImageRenderData> = ({ externalImage }) => {
       </PageLayout>
     </>
   );
-};
-type ExternalImageRenderData = TemplateRenderProps & {
-  externalImage: ExternalImage;
 };
 
 export default Static;
