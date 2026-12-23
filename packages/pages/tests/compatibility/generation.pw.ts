@@ -41,6 +41,27 @@ function files(site: string, patterns: Asset[]) {
 
 function stage(site: string, plugin: string, legacy: boolean) {
   cpSync(join(here, "site"), site, { recursive: true });
+  // Browser is deliberately listed first so the worker build must omit that condition.
+  const probe = join(site, "node_modules", "test-runtime-target");
+  mkdirSync(probe, { recursive: true });
+  writeFileSync(
+    join(probe, "package.json"),
+    JSON.stringify({
+      name: "test-runtime-target",
+      type: "module",
+      exports: {
+        ".": { browser: "./browser.js", worker: "./worker.js", default: "./fallback.js" },
+      },
+    })
+  );
+  for (const target of ["worker", "fallback"]) {
+    writeFileSync(join(probe, target + ".js"), `export const target = "${target}";`);
+  }
+  writeFileSync(join(probe, "browser.css"), "button { color: rgb(93, 52, 18); }");
+  writeFileSync(
+    join(probe, "browser.js"),
+    'import "./browser.css"; export const target = "browser";'
+  );
   if (legacy) {
     mkdirSync(join(site, "sites-config"));
     writeFileSync(join(site, "sites-config/ci.json"), '{"artifactStructure":{}}');
@@ -74,7 +95,8 @@ function stage(site: string, plugin: string, legacy: boolean) {
     pluginName: "PagesGenerator",
     functionName: "PagesGenerator",
   });
-  for (const [file, source] of files(site, generators[0].sourceFiles)) {
+  const generator = files(site, generators[0].sourceFiles);
+  for (const [file, source] of generator) {
     cpSync(source, join(plugin, file));
   }
   for (const file of ["invoke.js", "worker.js"]) {
@@ -86,7 +108,7 @@ function stage(site: string, plugin: string, legacy: boolean) {
   for (const [file, source] of files(site, api.sourceFiles)) {
     cpSync(source, join(apiDir, file));
   }
-  return { assets: files(site, structure.assets), apiDir };
+  return { assets: files(site, structure.assets), generator, apiDir };
 }
 
 function input(feature: string, document = {}, pathOverride?: string) {
@@ -96,6 +118,7 @@ function input(feature: string, document = {}, pathOverride?: string) {
 for (const legacy of [false, true]) {
   test.describe(legacy ? "ci.json" : "artifacts.json", () => {
     let assets: Map<string, string>;
+    let generator: Map<string, string>;
     let plugin: string;
     let apiDir: string;
 
@@ -104,12 +127,35 @@ for (const legacy of [false, true]) {
       const installed = execFileSync(deno, ["--version"], { encoding: "utf8" });
       expect(installed.split(" ")[1], `Set DENO_BIN to Deno ${version}`).toBe(version);
       plugin = info.outputPath("plugin");
-      ({ assets, apiDir } = stage(info.outputPath("site"), plugin, legacy));
+      ({ assets, generator, apiDir } = stage(info.outputPath("site"), plugin, legacy));
+    });
+
+    test("keeps the public files and generator bundles disjoint", () => {
+      const publicFiles = new Set(assets.values());
+      expect([...generator.values()].filter((file) => publicFiles.has(file))).toEqual([]);
+      const manifest = JSON.parse(readFileSync(join(plugin, "manifest.json"), "utf8"));
+      for (const file of [
+        ...Object.values<string>(manifest.serverPaths),
+        ...Object.values<string>(manifest.redirectPaths),
+        manifest.renderPaths._server,
+        "assets/renderer/templateRenderer.js",
+      ]) {
+        expect(generator.has(file), file).toBe(true);
+        expect(assets.has(file), file).toBe(false);
+      }
+      for (const file of [
+        ...Object.values<string>(manifest.clientPaths),
+        manifest.renderPaths._client,
+      ]) {
+        expect(assets.has(file), file).toBe(true);
+        expect(generator.has(file), file).toBe(false);
+      }
+      expect([...generator.keys()].some((file) => file.startsWith("assets/ssr/"))).toBe(true);
+      expect([...generator.keys()].some((file) => file.endsWith(".css"))).toBe(false);
     });
 
     test("inherits only the site's external dependencies for HTTP functions", () => {
-      const renderer = assets.get("assets/renderer/templateRenderer.js");
-      if (!renderer) throw new Error("Missing template renderer");
+      const renderer = join(plugin, "assets/renderer/templateRenderer.js");
       expect(readFileSync(renderer, "utf8")).toContain("__SITE_ONLY__");
       const code = readFileSync(join(apiDir, "mod.ts"), "utf8");
       expect(code).toMatch(/from ["']node:path["']/);
@@ -183,24 +229,23 @@ for (const legacy of [false, true]) {
       const [home, robots] = generate(input("home"), input("robots"));
       expect(home.path).toBe("index.html");
       expect(home.content).toContain("<h1>All stores</h1>");
-      expect(home.content).toContain('rel="stylesheet"');
+      const styles = [...home.content.matchAll(/rel="stylesheet" href="\/([^"]+)"/g)];
+      expect(styles).toHaveLength(1);
+      expect(assets.has(styles[0][1])).toBe(true);
       expect(home.content).not.toContain("<script");
       expect(robots).toMatchObject({ path: "robots.txt", content: "User-agent: *\nAllow: /" });
     });
 
-    // Only artifacts.json includes standalone redirect bundles in the plugin.
-    if (!legacy) {
-      test("returns permanent and temporary redirect sources", () => {
-        const [redirect] = generate(input("closed", { slug: "old", alias: "alias" }));
-        expect(redirect).toEqual({
-          destination: "index.html",
-          sources: [
-            { source: "old", statusCode: 301 },
-            { source: "alias", statusCode: 302 },
-          ],
-        });
+    test("returns permanent and temporary redirect sources", () => {
+      const [redirect] = generate(input("closed", { slug: "old", alias: "alias" }));
+      expect(redirect).toEqual({
+        destination: "index.html",
+        sources: [
+          { source: "old", statusCode: 301 },
+          { source: "alias", statusCode: 302 },
+        ],
       });
-    }
+    });
 
     test("hydrates the server HTML using only published assets", async ({ page }) => {
       const [store] = generate(input("store", { name: "Boston" }));
@@ -226,6 +271,7 @@ for (const legacy of [false, true]) {
       await expect(page.getByRole("heading")).toHaveCSS("color", "rgb(12, 34, 56)");
       await expect(page.getByRole("img")).toHaveJSProperty("naturalWidth", 16);
       const button = page.getByRole("button");
+      await expect(button).toHaveCSS("color", "rgb(93, 52, 18)");
       await expect(button).toHaveText("boston: 0");
       await button.click();
       await expect(button).toHaveText("boston: 1");

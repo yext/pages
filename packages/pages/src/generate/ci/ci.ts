@@ -1,10 +1,10 @@
 import path from "path";
 import { Path } from "../../common/src/project/path.js";
 import { ProjectStructure } from "../../common/src/project/structure.js";
-import { CiConfig, Plugin } from "../../common/src/ci/ci.js";
+import { CiConfig } from "../../common/src/ci/ci.js";
 import fs from "node:fs";
 import colors from "picocolors";
-import { loadFunctions } from "../../common/src/function/internal/loader.js";
+import { getArtifactsConfig } from "../artifacts/createArtifactsJson.js";
 import { Command } from "commander";
 
 const handler = async ({ scope }: { scope: string }) => {
@@ -65,116 +65,14 @@ export const updateCiConfig = async (
   }
 };
 
-/**
- * Does the work of actually adding or replacing the Generator plugin.
- */
+/** Keep legacy CI settings and feature paths while sharing the same deployment rules. */
 export const getUpdatedCiConfig = async (
   ciConfig: CiConfig,
   projectStructure: ProjectStructure
 ): Promise<CiConfig> => {
-  const ciConfigCopy = structuredClone(ciConfig);
-
-  ciConfigCopy.artifactStructure.assets = [];
-
-  // assets from the plugin
-  ciConfigCopy.artifactStructure.assets.push({
-    root: projectStructure.config.rootFolders.dist,
-    pattern: `${projectStructure.config.subfolders.assets}/**/*`,
-  });
-
-  ciConfigCopy.artifactStructure.assets.push({
-    root: projectStructure.config.rootFolders.dist,
-    pattern: `${projectStructure.config.subfolders.modules}/**/*`,
-  });
-
-  // static assets based on the Vite publicDir
-  ciConfigCopy.artifactStructure.assets.push({
-    root: `${projectStructure.config.rootFolders.dist}/public_assets`,
-    pattern: "**/*",
-  });
-
-  ciConfigCopy.artifactStructure.plugins = [];
-
-  const generatorPluginIndex = ciConfigCopy.artifactStructure.plugins.findIndex((plugin) => {
-    return plugin.event === "ON_PAGE_GENERATE";
-  });
-
-  const generatorPlugin = getGeneratorPlugin(projectStructure);
-
-  // replace the "Generator" plugin if it was already defined
-  if (generatorPluginIndex !== -1) {
-    ciConfigCopy.artifactStructure.plugins[generatorPluginIndex] = generatorPlugin;
-    // otherwise add it
-  } else {
-    ciConfigCopy.artifactStructure.plugins.push(generatorPlugin);
-  }
-
-  const { rootFolders, subfolders } = projectStructure.config;
-
-  // add any user-defined functions
-  const functionModules = await loadFunctions(
-    path.join(rootFolders.source, subfolders.serverlessFunctions),
-    projectStructure
-  );
-  functionModules.forEach((functionModule) => {
-    const newEntry: Plugin = {
-      pluginName: functionModule.config.name,
-      event: functionModule.config.event,
-      functionName: functionModule.config.functionName,
-      apiPath: functionModule.config.event === "API" ? functionModule.slug.production : undefined,
-      sourceFiles: [
-        {
-          root: path.join(
-            rootFolders.dist,
-            subfolders.serverlessFunctions,
-            functionModule.config.name
-          ),
-          pattern: "*{.js,.ts}",
-        },
-      ],
-    };
-
-    if (ciConfigCopy.artifactStructure.plugins) {
-      const functionPluginIndex = ciConfigCopy.artifactStructure.plugins.findIndex((plugin) => {
-        return plugin.pluginName === functionModule.config.name;
-      });
-
-      if (functionPluginIndex !== -1) {
-        ciConfigCopy.artifactStructure.plugins[functionPluginIndex] = newEntry;
-      } else {
-        ciConfigCopy.artifactStructure.plugins?.push(newEntry);
-      }
-    }
-  });
-
-  return ciConfigCopy;
-};
-
-const getGeneratorPlugin = (projectStructure: ProjectStructure): Plugin => {
-  const { rootFolders, subfolders } = projectStructure.config;
-  const {
-    assets,
-    renderer,
-    clientBundle,
-    serverBundle,
-    static: _static,
-    renderBundle,
-    plugin,
-  } = subfolders;
-
+  const { artifactStructure } = await getArtifactsConfig(projectStructure);
   return {
-    pluginName: "PagesGenerator",
-    sourceFiles: [
-      {
-        root: `${rootFolders.dist}/${plugin}`,
-        pattern: "*{.ts,.json}",
-      },
-      {
-        root: `${rootFolders.dist}`,
-        pattern: `${assets}/{${serverBundle},${_static},${renderer},${renderBundle},${clientBundle}}/**/*{.js,.css}`,
-      },
-    ],
-    event: "ON_PAGE_GENERATE",
-    functionName: "PagesGenerator",
+    ...ciConfig,
+    artifactStructure: { ...ciConfig.artifactStructure, ...artifactStructure },
   };
 };

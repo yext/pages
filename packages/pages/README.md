@@ -118,9 +118,16 @@ This command starts a devserver with hot module reloading to be used to quickly 
 JS templates.
 
 ```
-vite build
+pages build
 ```
 
-This command runs a production build on your repo. It minifies and fingerprints assets so they are
-prepared to be statically served by a webserver. Additionally provides a default Yext Plugin to
-generate html pages from JS templates and prepares the template modules for generation.
+This runs two Vite production builds. The server build bundles templates and redirects
+for PagesGenerator in Deno. The browser build prepares the code that hydrates the HTML.
+PagesJS collects styles from both builds and writes the deployment configuration once.
+
+Use the asset and plugin file lists in `dist/artifacts.json` or legacy `sites-config/ci.json`
+when packaging the site. Publishing all of `dist/assets` would expose server code.
+
+The Vite CLI also supports `vite build`. For programmatic builds, import `createBuilder`
+from `vite` and call `await (await createBuilder()).buildApp()`. Vite's standalone
+`build()` runs a single environment, so PagesJS rejects it.

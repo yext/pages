@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { build, Plugin } from "vite";
 import { ProjectStructure } from "../common/src/project/structure.js";
 import { generateClientTemplate, getClientTemplateId } from "../common/src/template/client.js";
+import { build as pagesBuild } from "./build/build.js";
 import { discoverInputs } from "./build/buildStart/buildStart.js";
 import { clientHydration } from "./clientHydration.js";
 
@@ -25,6 +26,24 @@ describe("virtual client hydration", { timeout: 30_000 }, () => {
     fs.mkdirSync(path.join(tempDir, "templates"));
     return { tempDir, project, templatesDir: path.join(tempDir, "templates") };
   };
+
+  it("rejects a single-environment build before cleaning the output directory", async () => {
+    const { tempDir } = createProject();
+    const dist = path.join(tempDir, "dist");
+    const project = new ProjectStructure({ rootFolders: { source: tempDir, dist } });
+    fs.mkdirSync(dist);
+    const previousBuild = path.join(dist, "previous.html");
+    fs.writeFileSync(previousBuild, "previous");
+    await expect(
+      build({
+        root: tempDir,
+        configFile: false,
+        logLevel: "silent",
+        plugins: [pagesBuild(project, 10, 10)],
+      })
+    ).rejects.toThrow(/PagesJS requires both environments/);
+    expect(fs.readFileSync(previousBuild, "utf8")).toBe("previous");
+  });
 
   it.each(["tsx", "jsx", "ts", "js"])(
     "bundles a virtual %s client with relative imports and preserves the source directory",
@@ -221,13 +240,17 @@ describe("virtual client hydration", { timeout: 30_000 }, () => {
       project
     );
     expect(inputs).toEqual({
-      "server/page": path.join(scopedDir, "page.jsx"),
-      "client/page": getClientTemplateId(path.join(scopedDir, "page.jsx")),
-      "server/shared": path.join(templatesDir, "shared.ts"),
-      "client/shared": getClientTemplateId(path.join(templatesDir, "shared.ts")),
-      "redirect/redirect": path.join(redirectsDir, "redirect.ts"),
-      "render/_client": path.join(scopedDir, "_client.tsx"),
-      "render/_server": path.join(scopedDir, "_server.tsx"),
+      server: {
+        "server/page": path.join(scopedDir, "page.jsx"),
+        "server/shared": path.join(templatesDir, "shared.ts"),
+        "redirect/redirect": path.join(redirectsDir, "redirect.ts"),
+        "render/_server": path.join(scopedDir, "_server.tsx"),
+      },
+      client: {
+        "client/page": getClientTemplateId(path.join(scopedDir, "page.jsx")),
+        "client/shared": getClientTemplateId(path.join(templatesDir, "shared.ts")),
+        "render/_client": path.join(scopedDir, "_client.tsx"),
+      },
     });
     expect(fs.readFileSync(path.join(templatesDir, "page.client.tsx"), "utf8")).toBe("");
   });

@@ -4,6 +4,7 @@ import { clientTemplateQuery, generateClientTemplate } from "../common/src/templ
 export const clientHydration = (): Plugin => ({
   name: "client-hydration:build",
   apply: "build",
+  applyToEnvironment: (env) => env.name === "client",
   enforce: "pre",
   resolveId(id) {
     if (id.endsWith(clientTemplateQuery)) {

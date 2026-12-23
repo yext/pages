@@ -11,24 +11,26 @@ import { getGlobalClientServerRenderTemplates } from "../../../common/src/templa
 import { readdir } from "fs/promises";
 import { getClientTemplateId } from "../../../common/src/template/client.js";
 
-export default (projectStructure: ProjectStructure) => {
-  return function (this: Rolldown.PluginContext): void {
-    console.log(yextBanner);
-    clean(new Path(projectStructure.config.rootFolders.dist).getAbsolutePath());
-    copyPluginFiles(this);
-    injectRenderer(this, projectStructure);
-  };
-};
+export function startServerBuild(
+  context: Rolldown.PluginContext,
+  projectStructure: ProjectStructure
+) {
+  console.log(yextBanner);
+  clean(new Path(projectStructure.config.rootFolders.dist).getAbsolutePath());
+  copyPluginFiles(context);
+  injectRenderer(context, projectStructure);
+}
 
 const clean = (yextDir: string) => {
   const finisher = logger.timedLog({
     startLog: "Cleaning build artifacts",
   });
   try {
-    fs.rmSync(yextDir, { recursive: true });
+    fs.rmSync(yextDir, { recursive: true, force: true });
     finisher.succeed("Finished cleaning");
-  } catch (_) {
-    finisher.fail("Nothing to clean");
+  } catch (error) {
+    finisher.fail("Failed to clean build artifacts");
+    throw error;
   }
 };
 
@@ -108,24 +110,16 @@ const yextBanner = `
       Built with the Yext SSG Plugin
 `;
 
-/**
- * Produces a {@link InputOption} by adding all templates at {@link rootTemplateDir} and
- * {@link scopedTemplateDir} to be output at {@code server/}. If there are two files
- * that share the same name between the two provided template folders, only the file
- * in scoped template folder path is included. Also adds an additional entry-point
- * for each template's virtual client module to be used to hydrate the bundle.
- *
- * @param templatePaths
- * @param redirectPaths
- * @param projectStructure
- * @returns
- */
+/** Scoped templates take precedence over root templates in both environments. */
 export const discoverInputs = async (
   templatePaths: Path[],
   redirectPaths: Path[],
   projectStructure: ProjectStructure
-): Promise<{ [entryAlias: string]: string }> => {
-  const entryPoints: Record<string, string> = {};
+) => {
+  const { serverBundle, clientBundle, redirectBundle, renderBundle } =
+    projectStructure.config.subfolders;
+  const server: Record<string, string> = {};
+  const client: Record<string, string> = {};
   const updateEntryPoints = async (dir: string, isRedirect: boolean) =>
     (await readdir(dir, { withFileTypes: true }))
       .filter((dirent) => !dirent.isDirectory())
@@ -139,19 +133,13 @@ export const discoverInputs = async (
           /\.(tsx|jsx|js|ts)$/.test(f)
       )
       .forEach((template) => {
-        const parsedPath = parse(template);
-        const bundlePath = isRedirect
-          ? projectStructure.config.subfolders.redirectBundle
-          : projectStructure.config.subfolders.serverBundle;
-        const outputPath = `${bundlePath}/${parsedPath.name}`;
-        if (entryPoints[outputPath]) {
-          return;
-        }
+        const { name } = parse(template);
+        const key = `${isRedirect ? redirectBundle : serverBundle}/${name}`;
+        if (server[key]) return;
         const templatePath = path.join(dir, template);
-        entryPoints[outputPath] = templatePath;
+        server[key] = templatePath;
         if (!isRedirect) {
-          entryPoints[`${projectStructure.config.subfolders.clientBundle}/${parsedPath.name}`] =
-            getClientTemplateId(templatePath);
+          client[`${clientBundle}/${name}`] = getClientTemplateId(templatePath);
         }
       });
 
@@ -162,30 +150,8 @@ export const discoverInputs = async (
     await updateEntryPoints(redirectPath.getAbsolutePath(), true);
   }
 
-  return { ...entryPoints, ...discoverRenderTemplates(projectStructure) };
-};
-
-/**x
- * Produces the entry points for the client and server render templates to be output at
- * {@code render/}.
- *
- * @param projectStructure
- */
-const discoverRenderTemplates = (projectStructure: ProjectStructure): Record<string, string> => {
-  const entryPoints: Record<string, string> = {};
-
-  // Move the [compiled] _server.ts and _client.ts render template to /assets/render
-  const clientServerRenderTemplates = getGlobalClientServerRenderTemplates(
-    projectStructure.getTemplatePaths()
-  );
-
-  const { renderBundle } = projectStructure.config.subfolders;
-
-  // server
-  entryPoints[`${renderBundle}/_server`] = clientServerRenderTemplates.serverRenderTemplatePath;
-
-  // client
-  entryPoints[`${renderBundle}/_client`] = clientServerRenderTemplates.clientRenderTemplatePath;
-
-  return entryPoints;
+  const render = getGlobalClientServerRenderTemplates(templatePaths);
+  server[`${renderBundle}/_server`] = render.serverRenderTemplatePath;
+  client[`${renderBundle}/_client`] = render.clientRenderTemplatePath;
+  return { server, client };
 };
