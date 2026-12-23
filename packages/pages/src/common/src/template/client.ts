@@ -1,6 +1,6 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import SourceFileParser, { createTsMorphProject } from "../parsers/sourceFileParser.js";
-import TemplateParser from "../parsers/templateParser.js";
+import { extractClientTemplate } from "../parsers/templateParser.js";
 import { convertToPosixPath } from "./paths.js";
 
 export const clientTemplateQuery = "?yext-client";
@@ -10,16 +10,5 @@ export const getClientTemplateId = (templatePath: string): string =>
   convertToPosixPath(path.resolve(templatePath)) + clientTemplateQuery;
 
 /** Extracts client-side code without writing a hydration template to disk. */
-export const generateClientTemplate = (templatePath: string): string => {
-  const parsedPath = path.parse(templatePath);
-  const clientPath = path.join(parsedPath.dir, `${parsedPath.name}.client${parsedPath.ext}`);
-  const sourceProject = createTsMorphProject();
-  sourceProject.compilerOptions.set({ allowJs: true });
-  const clientProject = createTsMorphProject();
-  clientProject.compilerOptions.set({ allowJs: true });
-  clientProject.createSourceFile(clientPath, "", { overwrite: true });
-
-  const originalSfp = new SourceFileParser(templatePath, sourceProject);
-  const clientSfp = new SourceFileParser(clientPath, clientProject);
-  return new TemplateParser(originalSfp).makeClientTemplateFromSfp(clientSfp).fileContents;
-};
+export const generateClientTemplate = (templatePath: string): string =>
+  extractClientTemplate(path.basename(templatePath), readFileSync(templatePath, "utf8"));

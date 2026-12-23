@@ -1,117 +1,88 @@
-import { describe, it, expect } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
-import createTestSourceFile from "../../../util/createTestSourceFile.js";
-import SourceFileParser, { createTsMorphProject } from "./sourceFileParser.js";
-import TemplateParser from "./templateParser.js";
+import { readFileSync } from "node:fs";
+import { ts } from "ts-morph";
+import { describe, expect, it } from "vitest";
+import { extractClientTemplate } from "./templateParser.js";
 
-describe("simple makeClientTemplate usages", () => {
-  it("correctly returns expected file contents", () => {
-    const sourceParser = createParser(`const foo = 5; export default foo`);
-    const testParser = createParser(``);
-    const templateParser = new TemplateParser(sourceParser).makeClientTemplateFromSfp(testParser);
-    expect(templateParser.fileContents).toContain(`const foo = 5;`);
-    expect(templateParser.fileContents).toContain(`export default foo`);
+const extract = (source: string) => extractClientTemplate("page.tsx", source);
+
+describe("client template extraction", () => {
+  it("keeps only the transitive dependencies of the default export", () => {
+    const client = extract(`
+      /** server documentation */
+      const value = 5;
+      const unused = 7;
+      const Page = () => value;
+      export default Page;
+    `);
+    expect(client).toContain("const value = 5");
+    expect(client).toContain("const Page = () => value");
+    expect(client).toContain("export default Page");
+    expect(client).not.toContain("unused");
+    expect(client).not.toContain("server documentation");
   });
 
-  it("does not return unnecessary contents ", () => {
-    const sourceParser = createParser(`const foo = 5; const bar = 7; export default foo`);
-    const testParser = createParser(``);
-    const templateParser = new TemplateParser(sourceParser).makeClientTemplateFromSfp(testParser);
-    expect(templateParser.fileContents).not.toContain(`const bar = 7;`);
-    expect(templateParser.fileContents).toContain(`const foo = 5;`);
-    expect(templateParser.fileContents).toContain(`export default foo`);
+  it("preserves used import bindings, aliases, attributes and side effects", () => {
+    const client = extract(`
+      import { type Props, format as render, serverOnly } from "./tools";
+      import * as UI from "./components";
+      import data from "./data.json" with { type: "json" };
+      import "./style.css";
+      export const transformProps = () => serverOnly();
+      export default (props: Props) => <UI.Card title={render(data, props)} />;
+    `);
+    expect(client).toContain("type Props");
+    expect(client).toContain("format as render");
+    expect(client).toContain('import * as UI from "./components"');
+    expect(client).toContain('import data from "./data.json" with { type: "json" }');
+    expect(client).toContain('import "./style.css"');
+    expect(client).not.toContain("serverOnly");
+    expect(client).not.toContain("transformProps");
   });
 
-  it("correctly returns child expressions", () => {
-    const sourceParser = createParser(`const foo = bar + 5; const bar = 7; export default foo`);
-    const testParser = createParser(``);
-    const templateParser = new TemplateParser(sourceParser).makeClientTemplateFromSfp(testParser);
-    expect(templateParser.fileContents).toContain(`const foo = bar + 5;`);
-    expect(templateParser.fileContents).toContain(`const bar = 7;`);
-    expect(templateParser.fileContents).toContain(`export default foo`);
+  it("follows destructuring and shorthand properties through recursive helpers", () => {
+    const client = extract(`
+      const { label } = { label: "ready" };
+      function first() { return second(); }
+      function second() { return Math.random() ? { label } : first(); }
+      export default () => first();
+    `);
+    expect(client).toContain("const { label }");
+    expect(client).toContain("function first");
+    expect(client).toContain("function second");
   });
 
-  it("correctly returns imports", () => {
-    const sourceParser = createParser(
-      `import { Template, TemplateRenderProps } from "@yext/pages"; 
-      const foo: Template<TemplateRenderProps> = () => { return (<></>); };
-      export default foo;`
-    );
-    const testParser = createParser(``);
-    const templateParser = new TemplateParser(sourceParser).makeClientTemplateFromSfp(testParser);
-    expect(templateParser.fileContents).toContain(
-      `import { Template, TemplateRenderProps } from "@yext/pages";`
-    );
+  it("selects only the default binding from a shared export clause", () => {
+    const client = extract(`
+      import { serverOnly } from "./server";
+      const Page = () => "page";
+      const getPath = () => serverOnly();
+      export { Page as default, getPath };
+    `);
+    expect(client).toContain("const Page");
+    expect(client).toContain("Page as default");
+    expect(client).not.toContain("getPath");
+    expect(client).not.toContain("./server");
   });
 
-  it("does not return unnecessary imports", () => {
-    const sourceParser = createParser(
-      `import { Template, TemplateRenderProps } from "@yext/pages";`
-    );
-    const testParser = createParser(``);
-    const templateParser = new TemplateParser(sourceParser).makeClientTemplateFromSfp(testParser);
-    expect(templateParser.fileContents).not.toContain(
-      `import { Template, TemplateRenderProps } from "@yext/pages";`
-    );
+  it.each(["export default interface Props {}", "export type { Props as default } from './types'"])(
+    "ignores type-only defaults in %s",
+    (source) => expect(extract(source)).toBe("")
+  );
+
+  const fixture = (name: string) =>
+    readFileSync(`./tests/fixtures/sourceFileTemplates/${name}.tsx`, "utf8");
+
+  it("returns an empty module for a template without a default export", () => {
+    expect(extract(fixture("robots"))).toBe("");
   });
 
-  it("does not return tsdoc comments", () => {
-    const sourceParser = createParser(
-      `/**
-      * mock tsdoc comments
-      */
-      const foo = 5;
-      export default foo`
-    );
-    const testParser = createParser(``);
-    const templateParser = new TemplateParser(sourceParser).makeClientTemplateFromSfp(testParser);
-    expect(templateParser.fileContents).not.toContain(` mock tsdoc comments`);
-  });
-});
-
-describe("complex makeClientTemplate usages", () => {
-  it("correctly returns expected file contents for static template", () => {
-    const sourceParser = new SourceFileParser(
-      "./tests/fixtures/sourceFileTemplates/static.tsx",
-      createTsMorphProject()
-    );
-    const testParser = createParser(``);
-    const templateParser = new TemplateParser(sourceParser).makeClientTemplateFromSfp(testParser);
-    const expectedContents = fs.readFileSync(
-      "./tests/fixtures/sourceFileTemplates/clientStatic.tsx",
-      "utf-8"
-    );
-    expect(templateParser.fileContents).toEqual(expectedContents);
-  });
-
-  it("correctly returns expected file contents for entity template", () => {
-    const sourceParser = new SourceFileParser(
-      "./tests/fixtures/sourceFileTemplates/state.tsx",
-      createTsMorphProject()
-    );
-    const testParser = createParser(``);
-    const templateParser = new TemplateParser(sourceParser).makeClientTemplateFromSfp(testParser);
-    const expectedContents = fs.readFileSync(
-      "./tests/fixtures/sourceFileTemplates/clientState.tsx",
-      "utf-8"
-    );
-    expect(templateParser.fileContents).toEqual(expectedContents);
-  });
-
-  it("correctly returns nothing for templates without default export", () => {
-    const sourceParser = new SourceFileParser(
-      "./tests/fixtures/sourceFileTemplates/robots.tsx",
-      createTsMorphProject()
-    );
-    const testParser = createParser(``);
-    const templateParser = new TemplateParser(sourceParser).makeClientTemplateFromSfp(testParser);
-    expect(templateParser.fileContents).toEqual("");
+  it.each([
+    ["static", "clientStatic"],
+    ["state", "clientState"],
+  ])("matches the %s client fixture", (template, expected) => {
+    // Compare complete modules independently of whitespace from the import organizer.
+    const print = (source: string) =>
+      ts.createPrinter().printFile(ts.createSourceFile("page.tsx", source, ts.ScriptTarget.Latest));
+    expect(print(extract(fixture(template)))).toBe(print(fixture(expected)));
   });
 });
-
-function createParser(sourceCode: string) {
-  const filepath = path.resolve(__dirname, "test.tsx");
-  const { project } = createTestSourceFile(sourceCode, filepath);
-  return new SourceFileParser(filepath, project);
-}

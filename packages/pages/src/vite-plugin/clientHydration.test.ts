@@ -8,7 +8,7 @@ import { generateClientTemplate, getClientTemplateId } from "../common/src/templ
 import { discoverInputs } from "./build/buildStart/buildStart.js";
 import { clientHydration } from "./clientHydration.js";
 
-// Real Vite builds and ts-morph cold starts can exceed the default timeout on CI.
+// Real Vite builds can exceed the default timeout on CI.
 describe("virtual client hydration", { timeout: 30_000 }, () => {
   const tempDirs: string[] = [];
 
@@ -113,6 +113,38 @@ describe("virtual client hydration", { timeout: 30_000 }, () => {
       );
     }
   );
+
+  it("bundles transitive helpers in source order without pulling in shadowed server bindings", async () => {
+    const { tempDir, templatesDir } = createProject();
+    const templatePath = path.join(templatesDir, "page.ts");
+    fs.writeFileSync(
+      templatePath,
+      `import { serverOnly } from "./missing-server-only";
+       const name = serverOnly();
+       const prefix = "hello", unused = serverOnly();
+       const greeting = prefix + " ";
+       function format({ name }: { name: string }) { return greeting + name; }
+       export default function Page() { return format({ name: "world" }); }`
+    );
+    const result = await build({
+      configFile: false,
+      root: tempDir,
+      logLevel: "silent",
+      plugins: [clientHydration()],
+      build: {
+        write: false,
+        rolldownOptions: {
+          input: getClientTemplateId(templatePath),
+          preserveEntrySignatures: "strict",
+        },
+      },
+    });
+    if (Array.isArray(result) || !("output" in result)) throw new Error("Expected a single output");
+    const entry = result.output.find((chunk) => chunk.type === "chunk" && chunk.isEntry);
+    if (entry?.type !== "chunk") throw new Error("Expected a client entry chunk");
+    const client = await import(`data:text/javascript,${encodeURIComponent(entry.code)}`);
+    expect(client.default()).toBe("hello world");
+  });
 
   it("watches the source template when loading a virtual client", () => {
     const { templatesDir } = createProject();
