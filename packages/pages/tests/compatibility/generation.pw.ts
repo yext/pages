@@ -157,8 +157,8 @@ for (const legacy of [false, true]) {
         expect(redirect).toEqual({
           destination: "index.html",
           sources: [
-            { source: "old", status: 301 },
-            { source: "alias", status: 302 },
+            { source: "old", statusCode: 301 },
+            { source: "alias", statusCode: 302 },
           ],
         });
       });
