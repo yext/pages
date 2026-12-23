@@ -1,6 +1,7 @@
 import path from "path";
 import { Path } from "../../common/src/project/path.js";
 import { ProjectStructure } from "../../common/src/project/structure.js";
+import type { FunctionModuleCollection } from "../../common/src/function/internal/loader.js";
 import { CiConfig } from "../../common/src/ci/ci.js";
 import fs from "node:fs";
 import colors from "picocolors";
@@ -40,7 +41,8 @@ export const ciCommand = (program: Command) => {
 export const updateCiConfig = async (
   ciConfigPath: string,
   calledViaCommand: boolean,
-  projectStructure: ProjectStructure
+  projectStructure: ProjectStructure,
+  functions?: FunctionModuleCollection
 ) => {
   const ciDir = path.dirname(ciConfigPath);
   if (!fs.existsSync(ciDir)) {
@@ -59,7 +61,11 @@ export const updateCiConfig = async (
     }
   }
 
-  const updatedCiConfigJson = await getUpdatedCiConfig(originalCiConfigJson, projectStructure);
+  const updatedCiConfigJson = await getUpdatedCiConfig(
+    originalCiConfigJson,
+    projectStructure,
+    functions
+  );
   if (updatedCiConfigJson) {
     fs.writeFileSync(ciConfigPath, JSON.stringify(updatedCiConfigJson, null, "  "));
   }
@@ -68,9 +74,10 @@ export const updateCiConfig = async (
 /** Keep legacy CI settings and feature paths while sharing the same deployment rules. */
 export const getUpdatedCiConfig = async (
   ciConfig: CiConfig,
-  projectStructure: ProjectStructure
+  projectStructure: ProjectStructure,
+  functions?: FunctionModuleCollection
 ): Promise<CiConfig> => {
-  const { artifactStructure } = await getArtifactsConfig(projectStructure);
+  const { artifactStructure } = await getArtifactsConfig(projectStructure, functions);
   return {
     ...ciConfig,
     artifactStructure: { ...ciConfig.artifactStructure, ...artifactStructure },

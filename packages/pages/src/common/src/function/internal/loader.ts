@@ -16,36 +16,32 @@ export const loadFunctionModules = async (
   transpile: boolean,
   projectStructure: ProjectStructure
 ): Promise<FunctionModuleCollection> => {
-  const functionPathStrings = functionPaths.map((functionPath) => path.format(functionPath));
+  if (!functionPaths.length) return new Map();
 
-  const importedModules = await loadModules(functionPathStrings, transpile, projectStructure);
+  const importedModules = await loadModules(
+    functionPaths.map((file) => path.format(file)),
+    transpile,
+    projectStructure
+  );
+  return indexFunctions(
+    importedModules.map(({ path: filepath, module }) =>
+      convertFunctionModuleToFunctionModuleInternal(path.parse(filepath), module, projectStructure)
+    )
+  );
+};
 
-  const importedFunctionModules = [] as FunctionModuleInternal[];
-  for (const importedModule of importedModules) {
-    const functionModuleInternal = convertFunctionModuleToFunctionModuleInternal(
-      path.parse(importedModule.path),
-      importedModule.module,
-      projectStructure
-    );
-
-    importedFunctionModules.push({
-      ...functionModuleInternal,
-    });
+export const indexFunctions = (modules: FunctionModuleInternal[]): FunctionModuleCollection => {
+  const functions: FunctionModuleCollection = new Map();
+  for (const module of modules) {
+    const { name } = module.config;
+    if (functions.has(name)) {
+      throw new Error(
+        `Functions must have unique feature names. Found multiple modules with "${name}"`
+      );
+    }
+    functions.set(name, module);
   }
-
-  return importedFunctionModules.reduce((prev, module) => {
-    if (prev.has(module.config.name)) {
-      throw new Error(
-        `Functions must have unique feature names. Found multiple modules with "${module.config.name}"`
-      );
-    }
-    if (prev.has(module.slug)) {
-      throw new Error(
-        `Functions must have unique slugs. Found multiple modules with "${module.slug}"`
-      );
-    }
-    return prev.set(module.config.name, module);
-  }, new Map());
+  return functions;
 };
 
 /**
