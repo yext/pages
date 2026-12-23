@@ -27,6 +27,7 @@ const copyPublicAssets = async (projectStructure: ProjectStructure): Promise<Plu
   const { rootFolders, subfolders } = projectStructure.config;
   return {
     name: "copy-public-assets",
+    applyToEnvironment: (env) => env.name === "client",
     buildEnd: () => {
       fs.cpSync(subfolders.public, path.join(`${rootFolders.dist}/public_assets`), {
         recursive: true,

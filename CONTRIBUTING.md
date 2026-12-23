@@ -37,8 +37,9 @@ The suite builds a fixture with both artifact formats, stages the declared plugi
 and calls `PagesGenerator` directly in Deno without network or npm resolution. Chromium
 loads the returned HTML using only declared assets. This checks rendering and hydration
 without requiring the platform plugin host. It also executes an HTTP function in Deno
-and mounts a standalone UMD module in Chromium. Standalone redirect templates are tested
-only with `artifacts.json` because legacy `ci.json` excludes those bundles.
+and mounts a standalone UMD module in Chromium. Both formats must include redirect templates,
+keep generator files out of published assets, and resolve package exports and styles
+correctly for the worker and browser environments.
 
 CI also runs this suite for Node 22 (22.12+), 24, and 26 with both React 18 and 19.
 To run the full matrix locally, install nvm and the playground browsers with

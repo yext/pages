@@ -34,15 +34,19 @@ describe("ci - getUpdatedCiConfig", () => {
         assets: [
           {
             root: "dist",
-            pattern: "assets/**/*",
+            pattern: "assets/{client,static}/**/*",
           },
           {
             root: "dist",
-            pattern: "modules/**/*",
+            pattern: "assets/render/_client.*.js",
           },
           {
             root: "dist/public_assets",
             pattern: "**/*",
+          },
+          {
+            root: "dist",
+            pattern: "modules/**/*",
           },
         ],
         features: "sites-config/features.json",
@@ -56,7 +60,11 @@ describe("ci - getUpdatedCiConfig", () => {
               },
               {
                 root: "dist",
-                pattern: "assets/{server,static,renderer,render,client}/**/*{.js,.css}",
+                pattern: "assets/{server,ssr,renderer,redirect}/**/*.js",
+              },
+              {
+                root: "dist",
+                pattern: "assets/render/_server.*.js",
               },
             ],
             event: "ON_PAGE_GENERATE",
@@ -76,7 +84,7 @@ describe("ci - getUpdatedCiConfig", () => {
       },
     };
 
-    expect(getUpdatedCiConfig(input, projectStructure)).resolves.toEqual(expected);
+    await expect(getUpdatedCiConfig(input, projectStructure)).resolves.toEqual(expected);
   });
 
   it("updates the Generator plugin if it exists", async () => {
@@ -124,15 +132,19 @@ describe("ci - getUpdatedCiConfig", () => {
         assets: [
           {
             root: "dist",
-            pattern: "assets/**/*",
+            pattern: "assets/{client,static}/**/*",
           },
           {
             root: "dist",
-            pattern: "modules/**/*",
+            pattern: "assets/render/_client.*.js",
           },
           {
             root: "dist/public_assets",
             pattern: "**/*",
+          },
+          {
+            root: "dist",
+            pattern: "modules/**/*",
           },
         ],
         features: "sites-config/features.json",
@@ -146,7 +158,11 @@ describe("ci - getUpdatedCiConfig", () => {
               },
               {
                 root: "dist",
-                pattern: "assets/{server,static,renderer,render,client}/**/*{.js,.css}",
+                pattern: "assets/{server,ssr,renderer,redirect}/**/*.js",
+              },
+              {
+                root: "dist",
+                pattern: "assets/render/_server.*.js",
               },
             ],
             event: "ON_PAGE_GENERATE",
@@ -166,6 +182,6 @@ describe("ci - getUpdatedCiConfig", () => {
       },
     };
 
-    expect(getUpdatedCiConfig(input, projectStructure)).resolves.toEqual(expected);
+    await expect(getUpdatedCiConfig(input, projectStructure)).resolves.toEqual(expected);
   });
 });

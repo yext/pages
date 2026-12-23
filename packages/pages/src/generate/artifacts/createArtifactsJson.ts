@@ -1,3 +1,4 @@
+import { getGeneratorBundlePatterns } from "../../common/src/artifacts/internal/bundles.js";
 import path from "path";
 import { ProjectStructure } from "../../common/src/project/structure.js";
 import fs from "node:fs";
@@ -8,9 +9,6 @@ import { ArtifactsConfig, Plugin } from "../../common/src/artifacts/internal/typ
  * Creates the artifacts.json file with the Generator plugin.
  *
  * @param artifactPath path to the artifacts.json file
- * @param calledViaCommand whether this function was called directly via the 'pages' command or
- * by another internal function. It guards whether the function throws or console.errors to give
- * a better UX.
  */
 export const createArtifactsJson = async (
   artifactPath: string,
@@ -32,29 +30,21 @@ export const createArtifactsJson = async (
 export const getArtifactsConfig = async (
   projectStructure: ProjectStructure
 ): Promise<ArtifactsConfig> => {
+  const { rootFolders, subfolders } = projectStructure.config;
+  const { assets, clientBundle, renderBundle, modules } = subfolders;
+  const root = rootFolders.dist;
   const artifactConfig: ArtifactsConfig = {
     artifactStructure: {
+      // Never publish the whole assets tree. It also contains the generator and server modules.
       assets: [
-        // assets from the plugin
-        {
-          root: projectStructure.config.rootFolders.dist,
-          pattern: `${projectStructure.config.subfolders.assets}/**/*`,
-        },
-        // static assets based on the Vite publicDir
-        {
-          root: `${projectStructure.config.rootFolders.dist}/public_assets`,
-          pattern: "**/*",
-        },
-        {
-          root: projectStructure.config.rootFolders.dist,
-          pattern: `${projectStructure.config.subfolders.modules}/**/*`,
-        },
+        { root, pattern: `${assets}/{${clientBundle},${subfolders.static}}/**/*` },
+        { root, pattern: `${assets}/${renderBundle}/_client.*.js` },
+        { root: `${root}/public_assets`, pattern: "**/*" },
+        { root, pattern: `${modules}/**/*` },
       ],
       plugins: [getGeneratorPlugin(projectStructure)],
     },
   };
-
-  const { rootFolders, subfolders } = projectStructure.config;
 
   // add any user-defined functions
   const functionModules = await loadFunctions(
@@ -97,28 +87,18 @@ export const getArtifactsConfig = async (
 
 const getGeneratorPlugin = (projectStructure: ProjectStructure): Plugin => {
   const { rootFolders, subfolders } = projectStructure.config;
-  const {
-    assets,
-    renderer,
-    clientBundle,
-    serverBundle,
-    redirectBundle,
-    static: _static,
-    renderBundle,
-    plugin,
-  } = subfolders;
 
   return {
     pluginName: "PagesGenerator",
     sourceFiles: [
       {
-        root: `${rootFolders.dist}/${plugin}`,
+        root: `${rootFolders.dist}/${subfolders.plugin}`,
         pattern: "*{.ts,.json}",
       },
-      {
-        root: `${rootFolders.dist}`,
-        pattern: `${assets}/{${serverBundle},${_static},${renderer},${renderBundle},${clientBundle},${redirectBundle}}/**/*{.js,.css}`,
-      },
+      ...getGeneratorBundlePatterns(subfolders).map((pattern) => ({
+        root: rootFolders.dist,
+        pattern,
+      })),
     ],
     event: "ON_PAGE_GENERATE",
     functionName: "PagesGenerator",

@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { build } from "vite";
+import { createBuilder } from "vite";
 import { ProjectStructure } from "../common/src/project/structure.js";
 import { applyReverseProxy, parseReverseProxyPrefix } from "../util/applyReverseProxy.js";
 
@@ -31,9 +31,10 @@ const handler = async (buildArgs: BuildArgs) => {
   await applyReverseProxy(scope, parsedReverseProxyPrefix);
   const projectStructure = await ProjectStructure.init({ scope });
 
-  await build({
+  const builder = await createBuilder({
     configFile: projectStructure.getViteConfigPath()?.getAbsolutePath(),
   });
+  await builder.buildApp();
 };
 
 export const buildCommand = (program: Command) => {

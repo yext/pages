@@ -5,7 +5,7 @@ import {
   getHydrationTemplate,
   getServerTemplatePlugin,
 } from "../../../../common/src/template/hydration.js";
-import path from "node:path";
+import type { Manifest as ViteManifest } from "vite";
 import { PluginRenderTemplates } from "./templateUtils.js";
 
 export const reactWrapper = async <T extends TemplateRenderProps>(
@@ -22,13 +22,11 @@ export const reactWrapper = async <T extends TemplateRenderProps>(
     ? templateModuleInternal.getHeadConfig(props)
     : undefined;
 
-  const templateFilepath = findOriginalTemplatePathInManifest(
-    manifest,
-    `${templateModuleInternal.templateName}.tsx`
+  // The emitted server file identifies the selected scope and source extension.
+  const serverFile = manifest.serverPaths[templateModuleInternal.config.name];
+  const entry = Object.values(manifest.bundlerManifest as ViteManifest).find(
+    (chunk) => chunk.isEntry && chunk.file === serverFile
   );
-  if (!templateFilepath) {
-    return;
-  }
 
   let clientHydrationString;
   if (hydrate) {
@@ -61,43 +59,10 @@ export const reactWrapper = async <T extends TemplateRenderProps>(
   const clientInjectedServerHtml = getServerTemplatePlugin(
     clientHydrationString,
     html,
-    templateFilepath,
-    manifest.bundlerManifest,
+    entry?.css ?? [],
     getLang(headConfig, props),
     headConfig
   );
 
   return clientInjectedServerHtml;
-};
-
-/**
- * Finds the original template path based on the template name and scope. If a scope is set it
- * first tries to find the scoped template, otherwise falls back to the root templates. Note that
- * a template of the same name cannot exist in the scoped folder and the root. The scope overrides
- * it.
- *
- * @param templateName
- * @param manifest
- */
-export const findOriginalTemplatePathInManifest = (
-  manifest: Manifest,
-  templateName: string // with extension
-) => {
-  const { rootFolders, subfolders, scope } = manifest.projectStructure;
-  const templatesRoot = path.join(rootFolders.source, subfolders.templates);
-
-  if (scope) {
-    const scopedFilepath = path.join(templatesRoot, scope, templateName);
-
-    if (Object.keys(manifest.bundlerManifest).some((key) => key.includes(scopedFilepath))) {
-      return scopedFilepath;
-    }
-  }
-
-  const filepath = path.join(templatesRoot, templateName);
-  if (Object.keys(manifest.bundlerManifest).some((key) => key.includes(filepath))) {
-    return filepath;
-  }
-
-  console.error(`Template ${templateName} not found in manifest`);
 };

@@ -12,7 +12,11 @@ describe("createArtifactsJson - getArtifactsConfig", () => {
         assets: [
           {
             root: "dist",
-            pattern: "assets/**/*",
+            pattern: "assets/{client,static}/**/*",
+          },
+          {
+            root: "dist",
+            pattern: "assets/render/_client.*.js",
           },
           {
             root: "dist/public_assets",
@@ -33,7 +37,11 @@ describe("createArtifactsJson - getArtifactsConfig", () => {
               },
               {
                 root: "dist",
-                pattern: "assets/{server,static,renderer,render,client,redirect}/**/*{.js,.css}",
+                pattern: "assets/{server,ssr,renderer,redirect}/**/*.js",
+              },
+              {
+                root: "dist",
+                pattern: "assets/render/_server.*.js",
               },
             ],
             event: "ON_PAGE_GENERATE",
@@ -43,6 +51,6 @@ describe("createArtifactsJson - getArtifactsConfig", () => {
       },
     };
 
-    expect(getArtifactsConfig(projectStructure)).resolves.toEqual(expected);
+    await expect(getArtifactsConfig(projectStructure)).resolves.toEqual(expected);
   });
 });

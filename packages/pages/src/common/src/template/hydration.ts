@@ -163,9 +163,7 @@ export const getIndexTemplateDev = (
  *
  * @param clientHydrationString
  * @param serverHtml
- * @param templateFilepath
- * @param bundlerManifest
- * @param relativePrefixToRoot
+ * @param stylesheets Styles resolved during the production build
  * @param appLanguage
  * @param headConfig
  * @returns the server template to render in the Deno plugin execution context when rendering HTML
@@ -173,51 +171,18 @@ export const getIndexTemplateDev = (
 export const getServerTemplatePlugin = (
   clientHydrationString: string | undefined,
   serverHtml: string,
-  templateFilepath: string,
-  bundlerManifest: bundlerManifest,
+  stylesheets: string[],
   appLanguage: string,
   headConfig?: HeadConfig
 ) => {
-  let html = getCommonInjectedIndexHtml(clientHydrationString, serverHtml, appLanguage, headConfig);
-  html = injectIntoHead(html, getCssHtml(templateFilepath, bundlerManifest));
-
-  return html;
-};
-
-type chunkName = string;
-type bundlerManifest = Record<chunkName, ManifestInfo>;
-type ManifestInfo = {
-  file: string;
-  src: string;
-  isEntry: boolean;
-  imports?: string[];
-  css: string[];
-};
-
-const getCssHtml = (templateFilepath: string, bundlerManifest: bundlerManifest): string => {
-  return Array.from(getCssTags(templateFilepath, bundlerManifest, new Set()))
-    .map((f) => `<link rel="stylesheet" href="/${f}"/>`)
-    .join("\n");
-};
-
-const getCssTags = (
-  filepath: string,
-  manifest: bundlerManifest,
-  seen: Set<string>
-): Set<string> => {
-  const entry = structuredClone(Object.entries(manifest).find(([file]) => file === filepath));
-  if (!entry) {
-    return new Set();
-  }
-  const [file, info] = entry;
-
-  seen.add(file);
-  const cssFiles = new Set(info.css);
-  (info.imports || [])
-    .flatMap((f) => Array.from(getCssTags(f, manifest, seen)))
-    .forEach((f) => cssFiles.add(f));
-
-  return cssFiles;
+  const html = getCommonInjectedIndexHtml(
+    clientHydrationString,
+    serverHtml,
+    appLanguage,
+    headConfig
+  );
+  const css = stylesheets.map((file) => `<link rel="stylesheet" href="/${file}"/>`).join("\n");
+  return injectIntoHead(html, css);
 };
 
 const headTag = "<head>";
