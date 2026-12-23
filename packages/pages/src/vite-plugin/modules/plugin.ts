@@ -68,20 +68,39 @@ export const buildModules = async (
           minify: true,
           rolldownOptions: {
             input: modulePath,
-            // Vite's preload helper uses import.meta, which Rolldown replaces for UMD.
-            checks: { emptyImportMeta: false },
             output: {
               format: "umd",
               entryFileNames: `${moduleName}.umd.js`,
             },
           },
         },
-        plugins: [addWrappedCodePlugin(modulePath, componentName, moduleName)],
+        plugins: [
+          addWrappedCodePlugin(modulePath, componentName, moduleName),
+          suppressVitePreloadWarnings,
+        ],
       }
     );
 
     await build(mergeConfig(viteConfig, moduleBuildConfig));
   }
+};
+
+const suppressVitePreloadWarnings: Plugin = {
+  name: "pages:suppress-vite-preload-warnings",
+  applyToEnvironment(environment) {
+    return environment.config.build.rolldownOptions.checks?.emptyImportMeta !== true;
+  },
+  onLog(level, log) {
+    if (
+      level === "warn" &&
+      log.code === "EMPTY_IMPORT_META" &&
+      (log.id === "\0vite/preload-helper.js" ||
+        // Vite's generated preload argument has a zero-width span at the start of the importer.
+        (log.pos === 0 && / at 0\.\.0$/m.test(log.message)))
+    ) {
+      return false;
+    }
+  },
 };
 
 const wrappedCode = (componentName: string, containerName: string): string => {
