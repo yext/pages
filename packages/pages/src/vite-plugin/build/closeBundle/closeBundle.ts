@@ -1,7 +1,7 @@
 import * as path from "path";
 import type { FunctionModuleCollection } from "../../../common/src/function/internal/loader.js";
 import logger from "../../log.js";
-import { type BuildManifests, generateManifestFile, getEntryPaths } from "./manifest.js";
+import { type BuildManifests, generateManifestFile, indexBuildManifests } from "./manifest.js";
 import { ProjectStructure } from "../../../common/src/project/structure.js";
 import { validateBundles } from "./bundleValidator.js";
 import {
@@ -37,21 +37,20 @@ export async function finalizeBuild(
   let templateModules: TemplateModuleCollection;
   let redirectModules: RedirectModuleCollection;
 
-  const { rootFolders, subfolders } = projectStructure.config;
+  const { rootFolders } = projectStructure.config;
+  const index = indexBuildManifests(manifests, projectStructure);
 
   try {
-    const serverEntries = (folder: string) =>
-      Object.values(getEntryPaths(manifests.server, folder)).map((file) =>
-        path.resolve(rootFolders.dist, file)
-      );
+    const serverEntries = (entries: typeof index.templates) =>
+      Object.values(entries).map(({ chunk }) => path.resolve(rootFolders.dist, chunk.file));
     templateModules = await loadTemplateModules(
-      serverEntries(subfolders.serverBundle),
+      serverEntries(index.templates),
       false,
       true,
       projectStructure
     );
     redirectModules = await loadRedirectModules(
-      serverEntries(subfolders.redirectBundle),
+      serverEntries(index.redirects),
       false,
       true,
       projectStructure
@@ -108,7 +107,7 @@ export async function finalizeBuild(
 
   finisher = logger.timedLog({ startLog: "Writing manifest.json" });
   try {
-    generateManifestFile(templateModules, redirectModules, projectStructure, manifests);
+    generateManifestFile(templateModules, redirectModules, projectStructure, index);
     finisher.succeed("Successfully wrote manifest.json");
   } catch (e: any) {
     finisher.fail("Failed to write manifest.json");
