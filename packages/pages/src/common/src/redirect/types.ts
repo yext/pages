@@ -49,7 +49,7 @@ export interface RedirectConfig {
 export type GetDestination<T extends TemplateProps> = (props: T) => string;
 
 /**
- * The type definiton for the redirect's getSources function.
+ * The type definition for the redirect's getSources function.
  *
  * @returns A list of redirect sources. All paths returned by this function will redirect to the path
  * defined by the redirect's getDestination function.

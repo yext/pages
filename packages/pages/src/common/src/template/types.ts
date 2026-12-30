@@ -32,7 +32,7 @@ export interface TemplateModule<T extends TemplateProps, U extends TemplateRende
 }
 
 /**
- * The type definiton for the template's getRedirects function.
+ * The type definition for the template's getRedirects function.
  *
  * @returns A list of redirect paths. All paths returned by this function will redirect to the path
  * defined by the template's getPath function.
@@ -43,7 +43,7 @@ export type GetRedirects<T extends TemplateProps> = (props: T) => (RedirectSourc
 
 /**
  * The type definition for the template's transformProps function. Can be used
- * to alter and/or augement the props (which include the data document) passed
+ * to alter and/or augment the props (which include the data document) passed
  * into the template at render time.
  * @public
  */

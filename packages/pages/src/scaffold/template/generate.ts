@@ -50,7 +50,7 @@ export const generateTemplate = async (projectStructure: ProjectStructure): Prom
     {
       type: "select",
       name: "entityScope",
-      message: "How would you like you to define the entity scope for your template?",
+      message: "How would you like to define the entity scope for your template?",
       choices: [
         { title: "Entity Type", value: "entityTypes" },
         { title: "Saved Filter", value: "savedFilterIds" },

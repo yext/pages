@@ -2,7 +2,7 @@ import { TemplateRenderProps } from "./types.js";
 import pc from "picocolors";
 
 /**
- * The configuration that allows users to entirely arbitarily
+ * The configuration that allows users to entirely arbitrarily
  * set the inner contents of the head element that will be
  * prepended to the generated HTML document.
  *
@@ -19,7 +19,7 @@ export interface HeadConfig {
   viewport?: string;
   /** Well-defined interface for adding HTML tags (such as meta tags) */
   tags?: Tag[];
-  /** For any content that can't be fully encapsulted by our Tag interface,
+  /** For any content that can't be fully encapsulated by our Tag interface,
    *  (i.e. template or style) an arbitrary, user-defined string can
    *  be provided.
    */
@@ -56,7 +56,7 @@ export interface Tag {
   type: TagType;
   /**
    * The attributes to add to the element. Each attribute will be added in
-   * the form 'key="value"' and attributes will be seperated by a space
+   * the form 'key="value"' and attributes will be separated by a space
    */
   attributes: Attributes;
 }

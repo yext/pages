@@ -78,7 +78,7 @@ export const createTemplatesJsonFromModule = async (
   }
 
   // features.json is merged with the existing data a user can set. For templates.json the extra
-  // data is defined in config.yaml, so the merging is unncessary there.
+  // data is defined in config.yaml, so the merging is unnecessary there.
   let templatesJson;
   switch (type) {
     case "FEATURES":

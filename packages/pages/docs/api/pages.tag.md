@@ -43,7 +43,7 @@ Description
 
 </td><td>
 
-The attributes to add to the element. Each attribute will be added in the form 'key="value"' and attributes will be seperated by a space
+The attributes to add to the element. Each attribute will be added in the form 'key="value"' and attributes will be separated by a space
 
 </td></tr>
 <tr><td>

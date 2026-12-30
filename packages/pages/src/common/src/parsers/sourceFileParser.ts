@@ -45,7 +45,7 @@ export default class SourceFileParser {
 
   /**
    * For example, we can do getVariablePropertyByName("config", "name")
-   * and recieve the string value that the user set as name for their
+   * and receive the string value that the user set as name for their
    * variable named config. This only works for exported variables.
    *
    * @param name of the variable
