@@ -53,7 +53,7 @@ export const loadTemplateModules = async (
 export type TemplateModuleCollection = Map<string, TemplateModuleInternal<any, any>>;
 
 /**
- * Simlar to loadTemplateModules above but reuses an existing Vite dev server.
+ * Similar to loadTemplateModules above but reuses an existing Vite dev server.
  */
 export const loadTemplateModuleCollectionUsingVite = async (
   vite: ViteDevServer,

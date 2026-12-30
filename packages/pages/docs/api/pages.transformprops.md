@@ -4,7 +4,7 @@
 
 ## TransformProps type
 
-The type definition for the template's transformProps function. Can be used to alter and/or augement the props (which include the data document) passed into the template at render time.
+The type definition for the template's transformProps function. Can be used to alter and/or augment the props (which include the data document) passed into the template at render time.
 
 **Signature:**
 

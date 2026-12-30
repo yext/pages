@@ -79,7 +79,7 @@ Defines the functions and fields that are available to the serverless function.
 
 </td><td>
 
-The configuration that allows users to entirely arbitarily set the inner contents of the head element that will be prepended to the generated HTML document.
+The configuration that allows users to entirely arbitrarily set the inner contents of the head element that will be prepended to the generated HTML document.
 
 </td></tr>
 <tr><td>
@@ -308,7 +308,7 @@ The type definition for the template's getPath function.
 
 </td><td>
 
-The type definiton for the template's getRedirects function.
+The type definition for the template's getRedirects function.
 
 </td></tr>
 <tr><td>
@@ -317,7 +317,7 @@ The type definiton for the template's getRedirects function.
 
 </td><td>
 
-The type definiton for the redirect's getSources function.
+The type definition for the redirect's getSources function.
 
 </td></tr>
 <tr><td>
@@ -398,7 +398,7 @@ The type definition for the template's default function.
 
 </td><td>
 
-The type definition for the template's transformProps function. Can be used to alter and/or augement the props (which include the data document) passed into the template at render time.
+The type definition for the template's transformProps function. Can be used to alter and/or augment the props (which include the data document) passed into the template at render time.
 
 </td></tr>
 </tbody></table>

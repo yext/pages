@@ -83,7 +83,7 @@ const importRenderTemplate = async (path: string): Promise<ServerRenderTemplate>
   return module;
 };
 
-// Represents a page produced by the generation procees.
+// Represents a page produced by the generation process.
 export type GeneratedPage = {
   path: string;
   content?: string;

@@ -4,7 +4,7 @@
 
 ## HeadConfig interface
 
-The configuration that allows users to entirely arbitarily set the inner contents of the head element that will be prepended to the generated HTML document.
+The configuration that allows users to entirely arbitrarily set the inner contents of the head element that will be prepended to the generated HTML document.
 
 **Signature:**
 
@@ -73,7 +73,7 @@ string
 
 </td><td>
 
-_(Optional)_ For any content that can't be fully encapsulted by our Tag interface, (i.e. template or style) an arbitrary, user-defined string can be provided.
+_(Optional)_ For any content that can't be fully encapsulated by our Tag interface, (i.e. template or style) an arbitrary, user-defined string can be provided.
 
 </td></tr>
 <tr><td>

@@ -162,7 +162,7 @@ async function spawnTestDataCommand(
       if (upgradeLines) {
         stdout.write(upgradeLines);
       } else {
-        // This will act as a catch-all to write back any prompts to the the parent process
+        // This will act as a catch-all to write back any prompts to the parent process
         // so the user can see it. Its main usage is to allow the user to go through the
         // authentication flow from the parent process.
         const out = lines.join("\n").trim();
@@ -213,7 +213,7 @@ const getCommonArgs = (featuresConfig: FeaturesConfig, projectStructure: Project
   return args;
 };
 
-// We need to specially handle JSON arguemnts when running on windows due to an existing bug/behavior in Powershell where inner quotes are
+// We need to specially handle JSON arguments when running on windows due to an existing bug/behavior in Powershell where inner quotes are
 // stripped from strings when passed to a third-party program. Read more: https://stackoverflow.com/questions/52822984/powershell-best-way-to-escape-double-quotes-in-string-passed-to-an-external-pro.
 const prepareJsonForCmd = (json: any) => {
   if (process.platform == "win32") {

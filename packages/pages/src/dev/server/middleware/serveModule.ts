@@ -40,7 +40,7 @@ export default async function serveModule(
   );
 
   const getServerHtml = async () => {
-    // using this wrapper function prevents SSR client-server mistmatches if
+    // using this wrapper function prevents SSR client-server mismatches if
     // the template modifies props
     return await serverRenderTemplateModule.render({
       Page: moduleInternal.default!,

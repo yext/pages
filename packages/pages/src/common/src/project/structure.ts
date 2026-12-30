@@ -236,7 +236,7 @@ export class ProjectStructure {
   };
 
   /**
-   * @returns the list of of src/templates, taking scope into account. If a scope is defined and
+   * @returns the list of src/templates, taking scope into account. If a scope is defined and
    * the scoped path exists, then both the scoped and non-scoped template paths are returned.
    */
   getTemplatePaths = () => {

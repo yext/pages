@@ -4,7 +4,7 @@
 
 ## GetRedirects type
 
-The type definiton for the template's getRedirects function.
+The type definition for the template's getRedirects function.
 
 **Signature:**
 

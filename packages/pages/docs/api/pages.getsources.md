@@ -4,7 +4,7 @@
 
 ## GetSources type
 
-The type definiton for the redirect's getSources function.
+The type definition for the redirect's getSources function.
 
 **Signature:**
 
